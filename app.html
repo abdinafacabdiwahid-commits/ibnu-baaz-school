@@ -2,263 +2,437 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#123c64">
-  <title>IBNU BAAZ School Management</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; padding: 20px;
-      font-family: Arial, sans-serif;
-      background: #f1f5f9; color: #172b4d;
-    }
-    .container {
-      max-width: 650px; margin: 25px auto;
-      background: white; padding: 22px;
-      border-radius: 14px;
-      box-shadow: 0 3px 15px #0001;
-    }
-    h1 { color: #123c64; text-align: center; }
-    h2 { color: #123c64; }
-    input, button {
-      width: 100%; padding: 13px;
-      margin: 7px 0; border-radius: 7px;
-      border: 1px solid #ccd5df; font-size: 16px;
-    }
-    button {
-      background: #123c64; color: white;
-      border: 0; font-weight: bold;
-    }
-    button:disabled { opacity: .6; }
-    .secondary { background: #64748b; }
-    .hidden { display: none; }
-    .student {
-      padding: 12px; margin: 8px 0;
-      background: #f1f5f9; border-radius: 8px;
-    }
-    #message { color: #b42318; white-space: pre-wrap; }
-    .small { color: #64748b; font-size: 13px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#123c64">
+<title>IBNU BAAZ School Management</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:15px;font-family:Arial,sans-serif;background:#f1f5f9;color:#172b4d}
+.container{max-width:750px;margin:15px auto;background:white;padding:20px;border-radius:14px;box-shadow:0 3px 15px #0001}
+h1,h2{color:#123c64}
+h1{text-align:center}
+input,button{width:100%;padding:12px;margin:6px 0;border-radius:7px;border:1px solid #ccd5df;font-size:15px}
+button{background:#123c64;color:white;border:0;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
+.secondary{background:#64748b}
+.danger{background:#b42318}
+.edit{background:#087e8b}
+.hidden{display:none}
+.student{padding:14px;margin:10px 0;background:#f1f5f9;border-radius:9px;border-left:4px solid #123c64}
+.student p{margin:7px 0;font-size:14px}
+.actions{display:flex;gap:8px}
+.actions button{flex:1}
+#message,#studentMessage{color:#b42318;white-space:pre-wrap}
+.success{color:#16803c!important}
+.small{font-size:13px;color:#64748b}
+.stats{background:#e8f0f8;padding:15px;border-radius:9px;margin:12px 0}
+</style>
 </head>
+
 <body>
-
 <div class="container">
-  <h1>IBNU BAAZ</h1>
-  <p style="text-align:center">School Management System</p>
 
-  <section id="loginSection">
-    <h2>Admin Login</h2>
-    <input id="email" type="email" placeholder="Email address">
-    <input id="password" type="password" placeholder="Password">
-    <button id="loginBtn">Login</button>
-    <p id="message"></p>
-  </section>
+<h1>IBNU BAAZ</h1>
+<p style="text-align:center">School Management System</p>
 
-  <section id="dashboard" class="hidden">
-    <h2>Admin Dashboard</h2>
-    <p id="welcome"></p>
-    <button class="secondary" id="logoutBtn">Logout</button>
+<section id="loginSection">
+<h2>Admin Login</h2>
+<input id="email" type="email" placeholder="Email address">
+<input id="password" type="password" placeholder="Password">
+<button id="loginBtn">Login</button>
+<p id="message"></p>
+</section>
 
-    <hr>
-    <h2>Register Student</h2>
-    <input id="studentName" placeholder="Student full name">
-    <input id="studentClass" placeholder="Class / Grade">
-    <input id="guardianPhone" placeholder="Parent phone number">
-    <button id="saveBtn">Save Student</button>
-    <p id="studentMessage"></p>
+<section id="dashboard" class="hidden">
 
-    <hr>
-    <h2>Students List</h2>
-    <div id="studentsList">Loading students...</div>
-  </section>
+<h2>Admin Dashboard</h2>
+<p id="welcome"></p>
+<button class="secondary" id="logoutBtn">Logout</button>
+
+<div class="stats">
+<strong>Total Students: <span id="totalStudents">0</span></strong>
+</div>
+
+<hr>
+
+<h2 id="formTitle">Register Student</h2>
+<input id="studentName" placeholder="Student full name">
+<input id="studentClass" placeholder="Class / Grade">
+<input id="guardianPhone" placeholder="Parent phone number">
+
+<button id="saveBtn">Save Student</button>
+<button id="cancelEditBtn" class="secondary hidden">Cancel Edit</button>
+<p id="studentMessage"></p>
+
+<hr>
+
+<h2>Students Management</h2>
+<input id="searchStudent" placeholder="Search by name, Student ID or class...">
+
+<div id="studentsList">Loading students...</div>
+
+</section>
 </div>
 
 <script type="module">
-  import { initializeApp } from
-    "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
 
-  import {
-    getAuth, signInWithEmailAndPassword,
-    onAuthStateChanged, signOut
-  } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+import {initializeApp} from
+"https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
 
-  import {
-    getFirestore, doc, getDoc, collection,
-    addDoc, getDocs, query, orderBy, serverTimestamp
-  } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+import {
+getAuth,signInWithEmailAndPassword,
+onAuthStateChanged,signOut
+} from
+"https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 
-  const firebaseConfig = {
-    apiKey: "AIzaSyA2RfdtlBdVl74-zSLDsLNiz4QrKRb0WOs",
-    authDomain: "ibnu-baaz-school-management.firebaseapp.com",
-    projectId: "ibnu-baaz-school-management",
-    storageBucket: "ibnu-baaz-school-management.firebasestorage.app",
-    messagingSenderId: "921156365913",
-    appId: "1:921156365913:web:fe635aaf7082f3b1b3cb48",
-    measurementId: "G-6WG5G3G8DV"
-  };
+import {
+getFirestore,doc,getDoc,collection,
+addDoc,getDocs,query,orderBy,serverTimestamp,
+updateDoc,deleteDoc
+} from
+"https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 
-  const app = initializeApp(firebaseConfig);
-  const auth = getAuth(app);
-  const db = getFirestore(app);
+const firebaseConfig = {
+apiKey:"AIzaSyA2RfdtlBdVl74-zSLDsLNiz4QrKRb0WOs",
+authDomain:"ibnu-baaz-school-management.firebaseapp.com",
+projectId:"ibnu-baaz-school-management",
+storageBucket:"ibnu-baaz-school-management.firebasestorage.app",
+messagingSenderId:"921156365913",
+appId:"1:921156365913:web:fe635aaf7082f3b1b3cb48",
+measurementId:"G-6WG5G3G8DV"
+};
 
-  let currentSchoolId = null;
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=getFirestore(app);
 
-  const $ = id => document.getElementById(id);
+let currentSchoolId=null;
+let allStudents=[];
+let editingId=null;
 
-  $("loginBtn").addEventListener("click", async () => {
-    $("message").textContent = "";
-    const email = $("email").value.trim();
-    const password = $("password").value;
+const $=id=>document.getElementById(id);
 
-    if (!email || !password) {
-      $("message").textContent = "Geli email iyo password.";
-      return;
-    }
+function generateStudentID(){
+const date=new Date();
+const year=date.getFullYear();
+const month=String(date.getMonth()+1).padStart(2,"0");
+const day=String(date.getDate()).padStart(2,"0");
+const random=Math.floor(1000+Math.random()*9000);
+return `IBB-${year}${month}${day}-${random}`;
+}
 
-    $("loginBtn").disabled = true;
-    try {
-      await signInWithEmailAndPassword(auth, email, password);
-    } catch (error) {
-      $("message").textContent = "Login failed: " + error.message;
-    } finally {
-      $("loginBtn").disabled = false;
-    }
-  });
+// LOGIN
 
-  onAuthStateChanged(auth, async user => {
-    if (!user) {
-      currentSchoolId = null;
-      $("loginSection").classList.remove("hidden");
-      $("dashboard").classList.add("hidden");
-      return;
-    }
+$("loginBtn").addEventListener("click",async()=>{
+$("message").textContent="";
+const email=$("email").value.trim();
+const password=$("password").value;
 
-    try {
-      const profileRef = doc(db, "users", user.uid);
-      const profileSnap = await getDoc(profileRef);
+if(!email||!password){
+$("message").textContent="Geli email iyo password.";
+return;
+}
 
-      if (!profileSnap.exists()) {
-        throw new Error("Admin profile lama helin.");
-      }
+$("loginBtn").disabled=true;
 
-      const profile = profileSnap.data();
+try{
+await signInWithEmailAndPassword(auth,email,password);
+}catch(error){
+$("message").textContent="Login failed: "+error.message;
+}finally{
+$("loginBtn").disabled=false;
+}
+});
 
-      if (
-        profile.active !== true ||
-        profile.role !== "admin" ||
-        !profile.schoolId
-      ) {
-        throw new Error("Akoonkaagu ma laha oggolaanshaha Admin.");
-      }
+// AUTHENTICATION
 
-      currentSchoolId = profile.schoolId;
-      $("loginSection").classList.add("hidden");
-      $("dashboard").classList.remove("hidden");
-      $("welcome").textContent = "Logged in: " + user.email;
+onAuthStateChanged(auth,async user=>{
+if(!user){
+currentSchoolId=null;
+$("loginSection").classList.remove("hidden");
+$("dashboard").classList.add("hidden");
+return;
+}
 
-      await loadStudents();
+try{
+const profileRef=doc(db,"users",user.uid);
+const profileSnap=await getDoc(profileRef);
 
-    } catch (error) {
-      $("message").textContent = error.message;
-      await signOut(auth);
-    }
-  });
+if(!profileSnap.exists()){
+throw new Error("Admin profile lama helin.");
+}
 
-  $("saveBtn").addEventListener("click", async () => {
-    const name = $("studentName").value.trim();
-    const className = $("studentClass").value.trim();
-    const phone = $("guardianPhone").value.trim();
+const profile=profileSnap.data();
 
-    $("studentMessage").textContent = "";
+if(
+profile.active!==true||
+profile.role!=="admin"||
+!profile.schoolId
+){
+throw new Error("Akoonkaagu ma laha oggolaanshaha Admin.");
+}
 
-    if (!name || !className) {
-      $("studentMessage").textContent =
-        "Fadlan geli magaca ardayga iyo fasalka.";
-      return;
-    }
+currentSchoolId=profile.schoolId;
 
-    if (!currentSchoolId || !auth.currentUser) return;
+$("loginSection").classList.add("hidden");
+$("dashboard").classList.remove("hidden");
+$("welcome").textContent="Logged in: "+user.email;
 
-    $("saveBtn").disabled = true;
+await loadStudents();
 
-    try {
-      const studentsRef = collection(
-        db, "schools", currentSchoolId, "students"
-      );
+}catch(error){
+$("message").textContent=error.message;
+await signOut(auth);
+}
+});
 
-      await addDoc(studentsRef, {
-        name: name,
-        className: className,
-        guardianPhone: phone,
-        createdBy: auth.currentUser.uid,
-        createdAt: serverTimestamp()
-      });
+// SAVE AND UPDATE STUDENT
 
-      $("studentName").value = "";
-      $("studentClass").value = "";
-      $("guardianPhone").value = "";
+$("saveBtn").addEventListener("click",async()=>{
 
-      $("studentMessage").textContent =
-        "Ardayga si guul leh ayaa loo diiwaangeliyey.";
+const name=$("studentName").value.trim();
+const className=$("studentClass").value.trim();
+const phone=$("guardianPhone").value.trim();
 
-      await loadStudents();
+$("studentMessage").textContent="";
 
-    } catch (error) {
-      $("studentMessage").textContent =
-        "Khalad: " + error.message;
-    } finally {
-      $("saveBtn").disabled = false;
-    }
-  });
+if(!name||!className){
+$("studentMessage").textContent=
+"Fadlan geli magaca ardayga iyo fasalka.";
+return;
+}
 
-  async function loadStudents() {
-    const list = $("studentsList");
-    list.textContent = "Loading...";
+if(!currentSchoolId||!auth.currentUser)return;
 
-    try {
-      const studentsRef = collection(
-        db, "schools", currentSchoolId, "students"
-      );
+$("saveBtn").disabled=true;
 
-      const q = query(
-        studentsRef, orderBy("createdAt", "desc")
-      );
+try{
 
-      const snapshot = await getDocs(q);
+const studentsRef=collection(
+db,"schools",currentSchoolId,"students"
+);
 
-      if (snapshot.empty) {
-        list.textContent = "Weli arday lama diiwaangelin.";
-        return;
-      }
+if(editingId){
 
-      list.innerHTML = "";
+const studentRef=doc(
+db,"schools",currentSchoolId,"students",editingId
+);
 
-      snapshot.forEach(studentDoc => {
-        const student = studentDoc.data();
-        const card = document.createElement("div");
-        card.className = "student";
+await updateDoc(studentRef,{
+name:name,
+className:className,
+guardianPhone:phone,
+updatedAt:serverTimestamp()
+});
 
-        const name = document.createElement("strong");
-        name.textContent = student.name || "";
+$("studentMessage").textContent="Xogta ardayga waa la cusboonaysiiyey.";
+$("studentMessage").className="success";
 
-        const details = document.createElement("p");
-        details.textContent =
-          "Class: " + (student.className || "") +
-          " | Parent: " + (student.guardianPhone || "");
+}else{
 
-        card.append(name, details);
-        list.appendChild(card);
-      });
+const studentID=generateStudentID();
 
-    } catch (error) {
-      list.textContent = "Ardayda lama soo bandhigi karin: " +
-        error.message;
-    }
-  }
+await addDoc(studentsRef,{
+studentId:studentID,
+name:name,
+className:className,
+guardianPhone:phone,
+createdBy:auth.currentUser.uid,
+createdAt:serverTimestamp()
+});
 
-  $("logoutBtn").addEventListener("click", () => signOut(auth));
+$("studentMessage").textContent=
+"Ardayga waa la diiwaangeliyey. ID: "+studentID;
+$("studentMessage").className="success";
+}
+
+resetForm();
+await loadStudents();
+
+}catch(error){
+$("studentMessage").textContent="Khalad: "+error.message;
+}finally{
+$("saveBtn").disabled=false;
+}
+});
+
+// RESET FORM
+
+function resetForm(){
+editingId=null;
+$("studentName").value="";
+$("studentClass").value="";
+$("guardianPhone").value="";
+$("formTitle").textContent="Register Student";
+$("saveBtn").textContent="Save Student";
+$("cancelEditBtn").classList.add("hidden");
+}
+
+// CANCEL EDIT
+
+$("cancelEditBtn").addEventListener("click",()=>{
+resetForm();
+$("studentMessage").textContent="";
+});
+
+// LOAD STUDENTS
+
+async function loadStudents(){
+
+const list=$("studentsList");
+list.textContent="Loading students...";
+
+try{
+
+const studentsRef=collection(
+db,"schools",currentSchoolId,"students"
+);
+
+const q=query(studentsRef,orderBy("createdAt","desc"));
+const snapshot=await getDocs(q);
+
+allStudents=snapshot.docs.map(item=>({
+id:item.id,
+...item.data()
+}));
+
+$("totalStudents").textContent=allStudents.length;
+
+displayStudents(allStudents);
+
+}catch(error){
+list.textContent="Error: "+error.message;
+}
+}
+
+// DISPLAY STUDENTS
+
+function displayStudents(students){
+
+const list=$("studentsList");
+list.innerHTML="";
+
+if(students.length===0){
+list.textContent="Arday lama helin.";
+return;
+}
+
+students.forEach(student=>{
+
+const card=document.createElement("div");
+card.className="student";
+
+const title=document.createElement("strong");
+title.textContent=student.name||"No name";
+
+const id=document.createElement("p");
+id.textContent="Student ID: "+
+(student.studentId||"ID not assigned");
+
+const cls=document.createElement("p");
+cls.textContent="Class: "+(student.className||"");
+
+const phone=document.createElement("p");
+phone.textContent="Parent Phone: "+
+(student.guardianPhone||"Not provided");
+
+const editButton=document.createElement("button");
+editButton.textContent="Edit";
+editButton.className="edit";
+editButton.addEventListener("click",()=>editStudent(student));
+
+const deleteButton=document.createElement("button");
+deleteButton.textContent="Delete";
+deleteButton.className="danger";
+deleteButton.addEventListener("click",()=>deleteStudent(student));
+
+const actions=document.createElement("div");
+actions.className="actions";
+actions.append(editButton,deleteButton);
+
+card.append(title,id,cls,phone,actions);
+list.appendChild(card);
+
+});
+}
+
+// SEARCH
+
+$("searchStudent").addEventListener("input",()=>{
+
+const term=$("searchStudent").value.toLowerCase().trim();
+
+const filtered=allStudents.filter(student=>{
+
+return(
+(student.name||"").toLowerCase().includes(term)||
+(student.studentId||"").toLowerCase().includes(term)||
+(student.className||"").toLowerCase().includes(term)||
+(student.guardianPhone||"").toLowerCase().includes(term)
+);
+
+});
+
+displayStudents(filtered);
+});
+
+// EDIT STUDENT
+
+function editStudent(student){
+
+editingId=student.id;
+
+$("studentName").value=student.name||"";
+$("studentClass").value=student.className||"";
+$("guardianPhone").value=student.guardianPhone||"";
+
+$("formTitle").textContent="Edit Student";
+$("saveBtn").textContent="Update Student";
+$("cancelEditBtn").classList.remove("hidden");
+
+$("studentMessage").textContent="Waxaad hadda wax ka beddelaysaa xogta ardayga.";
+
+window.scrollTo({top:0,behavior:"smooth"});
+}
+
+// DELETE STUDENT
+
+async function deleteStudent(student){
+
+const confirmed=confirm(
+"Ma hubtaa inaad tirtirayso ardayga "+student.name+"?"
+);
+
+if(!confirmed)return;
+
+try{
+
+const studentRef=doc(
+db,"schools",currentSchoolId,"students",student.id
+);
+
+await deleteDoc(studentRef);
+
+$("studentMessage").textContent="Ardayga waa la tirtiray.";
+$("studentMessage").className="success";
+
+if(editingId===student.id)resetForm();
+
+await loadStudents();
+
+}catch(error){
+alert("Tirtiriddu way fashilantay: "+error.message);
+}
+}
+
+// LOGOUT
+
+$("logoutBtn").addEventListener("click",()=>{
+signOut(auth);
+});
+
 </script>
-
 </body>
 </html>
