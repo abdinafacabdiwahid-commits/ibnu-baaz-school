@@ -450,7 +450,10 @@ id: item.id,
 })
 );
 
-$("totalStudents").textContent=allStudents.length;
+const totalStudentsElement = $("totalStudents");
+if (totalStudentsElement) {
+  totalStudentsElement.textContent = allStudents.length;
+}
 
 displayStudents(allStudents);
 
