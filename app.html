@@ -51,9 +51,36 @@ button:disabled{opacity:.5}
 <p id="welcome"></p>
 <button class="secondary" id="logoutBtn">Logout</button>
 
+ 
 <div class="stats">
-<strong>Total Students: <span id="totalStudents">0</span></strong>
+  <h3>📊 School Overview</h3>
+
+  <div class="stat-card">
+    <strong>Total Students</strong>
+    <h2 id="dashStudents">0</h2>
+  </div>
+
+  <div class="stat-card">
+    <strong>Total Fees</strong>
+    <h2 id="dashFees">$0.00</h2>
+  </div>
+
+  <div class="stat-card">
+    <strong>Total Paid</strong>
+    <h2 id="dashPaid">$0.00</h2>
+  </div>
+
+  <div class="stat-card">
+    <strong>Total Balance</strong>
+    <h2 id="dashBalance">$0.00</h2>
+  </div>
+
+  <div class="stat-card">
+    <strong>Today's Attendance</strong>
+    <h2 id="dashAttendance">0</h2>
+  </div>
 </div>
+
 
 <hr>
 
@@ -352,7 +379,13 @@ $("studentMessage").className="success";
 }
 
 resetForm();
+
 await loadStudents();
+await loadFeeRecords();
+await loadDashboardStats();
+
+}catch(error){
+  
 
 }catch(error){
 $("studentMessage").textContent="Khalad: "+error.message;
@@ -1564,6 +1597,52 @@ $("logoutBtn").addEventListener("click",()=>{
 signOut(auth);
 });
 
+// DASHBOARD STATISTICS
+
+async function loadDashboardStats() {
+  if (!currentSchoolId) return;
+
+  try {
+    const [studentsSnap, feesSnap, attendanceSnap] =
+      await Promise.all([
+        getDocs(collection(db, "schools", currentSchoolId, "students")),
+        getDocs(collection(db, "schools", currentSchoolId, "fees")),
+        getDocs(collection(db, "schools", currentSchoolId, "attendance"))
+      ]);
+
+    let totalFees = 0;
+    let totalPaid = 0;
+    let totalBalance = 0;
+    let presentToday = 0;
+
+    feesSnap.forEach(d => {
+      const fee = d.data();
+      totalFees += Number(fee.totalFee || 0);
+      totalPaid += Number(fee.amountPaid || 0);
+      totalBalance += Number(fee.balance || 0);
+    });
+
+    const today = new Date().toLocaleDateString("en-CA");
+
+    attendanceSnap.forEach(d => {
+      const record = d.data();
+
+      if (record.date === today && record.status === "Present") {
+        presentToday++;
+      }
+    });
+
+    $("dashStudents").textContent = studentsSnap.size;
+    $("dashFees").textContent = "$" + totalFees.toFixed(2);
+    $("dashPaid").textContent = "$" + totalPaid.toFixed(2);
+    $("dashBalance").textContent = "$" + totalBalance.toFixed(2);
+    $("dashAttendance").textContent = presentToday;
+
+  } catch (error) {
+    console.error("Dashboard Statistics Error:", error);
+  }
+}
+  
 </script>
 </body>
 </html>
