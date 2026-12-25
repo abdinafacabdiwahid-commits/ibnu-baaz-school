@@ -669,6 +669,8 @@ $("studentMessage").className="success";
 if(editingId===student.id)resetForm();
 
 await loadStudents();
+await loadFeeRecords();
+await loadDashboardStats();
 
 }catch(error){
 alert("Tirtiriddu way fashilantay: "+error.message);
