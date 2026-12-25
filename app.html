@@ -72,6 +72,19 @@ button:disabled{opacity:.5}
 <input id="searchStudent" placeholder="Search by name, Student ID or class...">
 
 <div id="studentsList">Loading students...</div>
+  <hr>
+
+<h2>Attendance Management</h2>
+
+<input type="date" id="attendanceDate">
+
+<button id="attendanceBtn">Open Attendance</button>
+
+<div id="attendanceList"></div>
+
+<button id="saveAttendanceBtn">Save Attendance</button>
+
+<div id="attendanceMessage"></div>
 
 </section>
 </div>
@@ -90,7 +103,7 @@ onAuthStateChanged,signOut
 import {
 getFirestore,doc,getDoc,collection,
 addDoc,getDocs,query,orderBy,serverTimestamp,
-updateDoc,deleteDoc
+setDoc,updateDoc,deleteDoc
 } from
 "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 
@@ -538,6 +551,118 @@ await loadStudents();
 alert("Tirtiriddu way fashilantay: "+error.message);
 }
 }
+  
+// ATTENDANCE MANAGEMENT
+
+$("attendanceDate").value =
+new Date().toISOString().split("T")[0];
+
+$("attendanceBtn").addEventListener("click",()=>{
+
+if(!allStudents.length){
+$("attendanceList").textContent="Arday lama helin.";
+return;
+}
+
+const list=$("attendanceList");
+list.innerHTML="";
+
+allStudents.forEach(student=>{
+
+const row=document.createElement("div");
+row.className="student";
+
+const name=document.createElement("strong");
+name.textContent=student.name+" ("+student.className+")";
+
+const select=document.createElement("select");
+select.style.width="100%";
+select.style.padding="12px";
+select.style.marginTop="10px";
+
+[
+["Present","Present - Joogay"],
+["Absent","Absent - Maqan"],
+["Late","Late - Soo daahay"]
+].forEach(([value,label])=>{
+const option=document.createElement("option");
+option.value=value;
+option.textContent=label;
+select.appendChild(option);
+});
+
+row.append(name,select);
+row.dataset.studentId=student.id;
+list.appendChild(row);
+
+});
+
+$("attendanceMessage").textContent=
+"Dooro xaadirinta arday kasta.";
+
+});
+
+// SAVE ATTENDANCE
+
+$("saveAttendanceBtn").addEventListener("click",async()=>{
+
+const date=$("attendanceDate").value;
+const rows=$("attendanceList").children;
+
+if(!date){
+alert("Dooro taariikhda.");
+return;
+}
+
+if(!rows.length){
+alert("Marka hore riix Open Attendance.");
+return;
+}
+
+$("saveAttendanceBtn").disabled=true;
+
+try{
+
+for(const row of rows){
+
+const studentId=row.dataset.studentId;
+const student=allStudents.find(s=>s.id===studentId);
+const status=row.querySelector("select").value;
+
+const attendanceRef=doc(
+db,"schools",currentSchoolId,
+"attendance",date+"_"+studentId
+);
+
+await setDoc(attendanceRef,{
+studentId:studentId,
+studentName:student.name,
+className:student.className,
+date:date,
+status:status,
+updatedAt:serverTimestamp()
+},{merge:true});
+
+}
+
+$("attendanceMessage").textContent=
+"Attendance waa la kaydiyey!";
+
+$("attendanceMessage").className="success";
+
+}catch(error){
+
+$("attendanceMessage").textContent=
+"Khalad: "+error.message;
+
+}finally{
+
+$("saveAttendanceBtn").disabled=false;
+
+}
+
+});
+  
 
 // LOGOUT
 
