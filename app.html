@@ -2286,15 +2286,6 @@ addTeacherBtn.addEventListener("click", async () => {
 });
      
 window.openTeachers = async function() {
-  
-window.backToDashboard = function() {
-
-  document.getElementById("teachersSection").classList.add("hidden");
-
-  document.getElementById("dashboard").classList.remove("hidden");
-
-};
-  
 
   document.getElementById("dashboard").classList.add("hidden");
 
@@ -2305,8 +2296,13 @@ window.backToDashboard = function() {
 };
 
 
+window.backToDashboard = function() {
 
- 
+  document.getElementById("teachersSection").classList.add("hidden");
+
+  document.getElementById("dashboard").classList.remove("hidden");
+
+};
 // LOGOUT
 
 $("logoutBtn").addEventListener("click",()=>{
