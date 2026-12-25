@@ -412,6 +412,8 @@ resetForm();
 await loadStudents();
 await loadFeeRecords();
 await loadDashboardStats();
+await loadClasses();
+await loadSubjects();
 
 }catch(error){
   $("studentMessage").textContent="Khalad: "+error.message;
