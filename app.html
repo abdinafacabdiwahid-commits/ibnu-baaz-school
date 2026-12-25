@@ -340,6 +340,7 @@ $("welcome").textContent="Logged in: "+user.email;
 await loadStudents();
 await loadFeeRecords();
 await loadDashboardStats();
+await loadClasses();
 
 }catch(error){
 $("message").textContent=error.message;
@@ -1784,33 +1785,251 @@ addSubjectBtn.addEventListener("click", async () => {
       return;
     }
 
+
+/* =================================
+   CLASSES & SUBJECTS MANAGEMENT
+================================= */
+
+const classNameInput = document.getElementById("className");
+const addClassBtn = document.getElementById("addClassBtn");
+const classMessage = document.getElementById("classMessage");
+const classesList = document.getElementById("classesList");
+
+const subjectClass = document.getElementById("subjectClass");
+const subjectNameInput = document.getElementById("subjectName");
+const addSubjectBtn = document.getElementById("addSubjectBtn");
+const subjectMessage = document.getElementById("subjectMessage");
+const subjectsList = document.getElementById("subjectsList");
+
+
+// LOAD CLASSES
+async function loadClasses() {
+
+  classesList.innerHTML = "";
+  subjectClass.innerHTML =
+    '<option value="">Select Class</option>';
+
+  if (!currentSchoolId) return;
+
+  try {
+
+    const classesRef = collection(
+      db, "schools", currentSchoolId, "classes"
+    );
+
+    const snapshot = await getDocs(classesRef);
+
+    if (snapshot.empty) {
+      classesList.textContent = "No classes found.";
+      return;
+    }
+
+    snapshot.forEach(docSnap => {
+
+      const data = docSnap.data();
+
+      const option = document.createElement("option");
+      option.value = docSnap.id;
+      option.textContent = data.name;
+
+      subjectClass.appendChild(option);
+
+      const item = document.createElement("p");
+      item.textContent = data.name;
+
+      classesList.appendChild(item);
+
+    });
+
+  } catch (error) {
+
+    console.error("LOAD CLASSES ERROR:", error);
+    classMessage.textContent = error.message;
+
+  }
+}
+
+
+// ADD CLASS
+addClassBtn.addEventListener("click", async () => {
+
+  const name = classNameInput.value.trim();
+
+  if (!currentSchoolId) {
+    classMessage.textContent = "Please login first.";
+    return;
+  }
+
+  if (!name) {
+    classMessage.textContent = "Enter class name.";
+    return;
+  }
+
+  addClassBtn.disabled = true;
+
+  try {
+
+    const classesRef = collection(
+      db, "schools", currentSchoolId, "classes"
+    );
+
+    const existing = await getDocs(classesRef);
+
+    const duplicate = existing.docs.some(docSnap =>
+      docSnap.data().name?.toLowerCase() === name.toLowerCase()
+    );
+
+    if (duplicate) {
+      classMessage.textContent = "Class already exists.";
+      return;
+    }
+
+    await addDoc(classesRef, {
+      name: name,
+      createdAt: serverTimestamp()
+    });
+
+    classNameInput.value = "";
+
+    classMessage.textContent = "Class added successfully!";
+
+    await loadClasses();
+
+  } catch (error) {
+
+    console.error("ADD CLASS ERROR:", error);
+    classMessage.textContent = error.message;
+
+  } finally {
+
+    addClassBtn.disabled = false;
+
+  }
+
+});
+
+
+// LOAD SUBJECTS
+async function loadSubjects() {
+
+  subjectsList.innerHTML = "";
+
+  const classId = subjectClass.value;
+
+  if (!currentSchoolId || !classId) return;
+
+  try {
+
+    const subjectsRef = collection(
+      db, "schools", currentSchoolId, "subjects"
+    );
+
+    const snapshot = await getDocs(
+      query(subjectsRef, where("classId", "==", classId))
+    );
+
+    if (snapshot.empty) {
+      subjectsList.textContent = "No subjects found.";
+      return;
+    }
+
+    snapshot.forEach(docSnap => {
+
+      const data = docSnap.data();
+
+      const item = document.createElement("p");
+      item.textContent = data.name;
+
+      subjectsList.appendChild(item);
+
+    });
+
+  } catch (error) {
+
+    console.error("LOAD SUBJECTS ERROR:", error);
+    subjectMessage.textContent = error.message;
+
+  }
+
+}
+
+
+// ADD SUBJECT
+addSubjectBtn.addEventListener("click", async () => {
+
+  const classId = subjectClass.value;
+  const name = subjectNameInput.value.trim();
+
+  if (!currentSchoolId) {
+    subjectMessage.textContent = "Please login first.";
+    return;
+  }
+
+  if (!classId) {
+    subjectMessage.textContent = "Please select a class.";
+    return;
+  }
+
+  if (!name) {
+    subjectMessage.textContent = "Enter subject name.";
+    return;
+  }
+
+  addSubjectBtn.disabled = true;
+
+  try {
+
+    const subjectsRef = collection(
+      db, "schools", currentSchoolId, "subjects"
+    );
+
+    const existing = await getDocs(
+      query(subjectsRef, where("classId", "==", classId))
+    );
+
+    const duplicate = existing.docs.some(docSnap =>
+      docSnap.data().name?.toLowerCase() === name.toLowerCase()
+    );
+
+    if (duplicate) {
+      subjectMessage.textContent = "Subject already exists.";
+      return;
+    }
+
     await addDoc(subjectsRef, {
       name: name,
       classId: classId,
       className: subjectClass.options[
         subjectClass.selectedIndex
       ].text,
-      createdAt: new Date().toISOString()
+      createdAt: serverTimestamp()
     });
 
     subjectNameInput.value = "";
-    subjectMessage.textContent = "Subject added successfully!";
+
+    subjectMessage.textContent =
+      "Subject added successfully!";
 
     await loadSubjects();
 
   } catch (error) {
-  console.error("SUBJECT ERROR:", error);
 
-  subjectMessage.textContent =
-    "Error: " + error.code + " - " + error.message;
+    console.error("ADD SUBJECT ERROR:", error);
+    subjectMessage.textContent = error.message;
+
+  } finally {
+
+    addSubjectBtn.disabled = false;
+
   }
+
 });
 
-// CLASS SELECTION CHANGE
+
+// CLASS SELECTION
 subjectClass.addEventListener("change", loadSubjects);
 
-// INITIAL LOAD
-loadClasses();
+
  
 // LOGOUT
 
