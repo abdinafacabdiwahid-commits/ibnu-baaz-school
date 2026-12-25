@@ -2609,6 +2609,33 @@ async function loadTeacherAssignments() {
 
 }
 
+/* =================================
+   TEACHERS MANAGEMENT NAVIGATION
+================================= */
+
+window.openTeachers = async function() {
+
+  document.getElementById("dashboard").classList.add("hidden");
+
+  document.getElementById("teachersSection").classList.remove("hidden");
+
+  await loadTeachers();
+
+  await loadAssignmentOptions();
+
+  await loadTeacherAssignments();
+
+};
+
+
+window.backToDashboard = function() {
+
+  document.getElementById("teachersSection").classList.add("hidden");
+
+  document.getElementById("dashboard").classList.remove("hidden");
+
+};
+  
 // LOGOUT
 
 $("logoutBtn").addEventListener("click",()=>{
