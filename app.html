@@ -2310,7 +2310,189 @@ addTeacherBtn.addEventListener("click", async () => {
   }
 
 });
-     
+ /* =================================
+   TEACHER ASSIGNMENT
+================================= */
+
+const assignTeacher = document.getElementById("assignTeacher");
+const assignClass = document.getElementById("assignClass");
+const assignSubject = document.getElementById("assignSubject");
+const assignTeacherBtn = document.getElementById("assignTeacherBtn");
+const assignMessage = document.getElementById("assignMessage");
+const teacherAssignmentsList = document.getElementById("teacherAssignmentsList");
+
+// LOAD TEACHERS, CLASSES AND SUBJECTS
+async function loadAssignmentOptions() {
+
+  if (!currentSchoolId) return;
+
+  try {
+
+    const [teachersSnap, classesSnap] = await Promise.all([
+      getDocs(collection(db, "schools", currentSchoolId, "teachers")),
+      getDocs(collection(db, "schools", currentSchoolId, "classes"))
+    ]);
+
+    assignTeacher.innerHTML = '<option value="">Select Teacher</option>';
+    assignClass.innerHTML = '<option value="">Select Class</option>';
+
+    teachersSnap.forEach(d => {
+      const option = document.createElement("option");
+      option.value = d.id;
+      option.textContent = d.data().name;
+      assignTeacher.appendChild(option);
+    });
+
+    classesSnap.forEach(d => {
+      const option = document.createElement("option");
+      option.value = d.id;
+      option.textContent = d.data().name;
+      assignClass.appendChild(option);
+    });
+
+  } catch (error) {
+    assignMessage.textContent = error.message;
+  }
+}
+
+
+// LOAD SUBJECTS FOR SELECTED CLASS
+assignClass.addEventListener("change", async () => {
+
+  assignSubject.innerHTML = '<option value="">Select Subject</option>';
+
+  if (!assignClass.value) return;
+
+  try {
+
+    const subjectsSnap = await getDocs(
+      collection(db, "schools", currentSchoolId, "subjects")
+    );
+
+    subjectsSnap.forEach(d => {
+
+      const subject = d.data();
+
+      if (subject.classId === assignClass.value) {
+
+        const option = document.createElement("option");
+        option.value = d.id;
+        option.textContent = subject.name;
+
+        assignSubject.appendChild(option);
+      }
+
+    });
+
+  } catch (error) {
+    assignMessage.textContent = error.message;
+  }
+
+});
+
+
+// SAVE TEACHER ASSIGNMENT
+assignTeacherBtn.addEventListener("click", async () => {
+
+  const teacherId = assignTeacher.value;
+  const classId = assignClass.value;
+  const subjectId = assignSubject.value;
+
+  if (!teacherId || !classId || !subjectId) {
+    assignMessage.textContent = "Select teacher, class and subject.";
+    return;
+  }
+
+  try {
+
+    const teacherSnap = await getDocs(
+      collection(db, "schools", currentSchoolId, "teachers")
+    );
+
+    const classSnap = await getDocs(
+      collection(db, "schools", currentSchoolId, "classes")
+    );
+
+    const subjectSnap = await getDocs(
+      collection(db, "schools", currentSchoolId, "subjects")
+    );
+
+    const teacher = teacherSnap.docs.find(d => d.id === teacherId);
+    const classItem = classSnap.docs.find(d => d.id === classId);
+    const subject = subjectSnap.docs.find(d => d.id === subjectId);
+
+    if (!teacher || !classItem || !subject) {
+      assignMessage.textContent = "Selected information not found.";
+      return;
+    }
+
+    await addDoc(
+      collection(db, "schools", currentSchoolId, "teacherAssignments"),
+      {
+        teacherId,
+        teacherName: teacher.data().name,
+        classId,
+        className: classItem.data().name,
+        subjectId,
+        subjectName: subject.data().name,
+        createdAt: serverTimestamp()
+      }
+    );
+
+    assignMessage.textContent = "Teacher assigned successfully!";
+
+    await loadTeacherAssignments();
+
+  } catch (error) {
+    assignMessage.textContent = error.message;
+  }
+
+});
+
+
+// LOAD ASSIGNMENTS
+async function loadTeacherAssignments() {
+
+  if (!currentSchoolId) return;
+
+  teacherAssignmentsList.innerHTML = "";
+
+  try {
+
+    const snapshot = await getDocs(
+      collection(db, "schools", currentSchoolId, "teacherAssignments")
+    );
+
+    if (snapshot.empty) {
+      teacherAssignmentsList.textContent = "No assignments found.";
+      return;
+    }
+
+    snapshot.forEach(d => {
+
+      const data = d.data();
+
+      const item = document.createElement("div");
+
+      item.style.padding = "10px";
+      item.style.margin = "8px 0";
+      item.style.border = "1px solid #ddd";
+      item.style.borderRadius = "8px";
+
+      item.textContent =
+        "Teacher: " + data.teacherName +
+        " | Class: " + data.className +
+        " | Subject: " + data.subjectName;
+
+      teacherAssignmentsList.appendChild(item);
+
+    });
+
+  } catch (error) {
+    teacherAssignmentsList.textContent = error.message;
+  }
+
+}    
 window.openTeachers = async function() {
 
   document.getElementById("dashboard").classList.add("hidden");
