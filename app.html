@@ -1705,9 +1705,11 @@ addClassBtn.addEventListener("click", async () => {
 
     await loadClasses();
 
-  } catch (error) {
-    console.error(error);
-    classMessage.textContent = "Failed to add class!";
+} catch (error) {
+  console.error("CLASS ERROR:", error);
+
+  classMessage.textContent =
+    "Error: " + error.code + " - " + error.message;
   }
 });
 
