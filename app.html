@@ -311,6 +311,8 @@ $("dashboard").classList.remove("hidden");
 $("welcome").textContent="Logged in: "+user.email;
 
 await loadStudents();
+await loadFeeRecords();
+await loadDashboardStats();
 
 }catch(error){
 $("message").textContent=error.message;
