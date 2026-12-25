@@ -281,7 +281,33 @@ onclick="backToDashboard()">
   <h3>Registered Teachers</h3>
 
   <div id="teachersList"></div>
+<hr>
 
+<h3>Assign Teacher to Class & Subject</h3>
+
+<label>Select Teacher</label>
+<select id="assignTeacher">
+  <option value="">Select Teacher</option>
+</select>
+
+<label>Select Class</label>
+<select id="assignClass">
+  <option value="">Select Class</option>
+</select>
+
+<label>Select Subject</label>
+<select id="assignSubject">
+  <option value="">Select Subject</option>
+</select>
+
+<button type="button" id="assignTeacherBtn">
+  Assign Teacher
+</button>
+
+<p id="assignMessage"></p>
+
+<h3>Teacher Assignments</h3>
+<div id="teacherAssignmentsList"></div>
 </section>
  
 <script type="module">
