@@ -85,6 +85,17 @@ button:disabled{opacity:.5}
 <button id="saveAttendanceBtn">Save Attendance</button>
 
 <div id="attendanceMessage"></div>
+  <hr>
+
+<h2>Attendance History & Reports</h2>
+
+<input type="date" id="historyDate">
+
+<button id="historyBtn">View Attendance Report</button>
+
+<div id="historySummary"></div>
+
+<div id="historyList"></div>
 
 </section>
 </div>
@@ -662,7 +673,80 @@ $("saveAttendanceBtn").disabled=false;
 }
 
 });
-  
+// ATTENDANCE HISTORY & REPORTS
+
+document.getElementById("historyBtn").addEventListener("click", async () => {
+  const date = document.getElementById("historyDate").value;
+  const button = document.getElementById("historyBtn");
+  const summary = document.getElementById("historySummary");
+  const list = document.getElementById("historyList");
+
+  if (!date) {
+    summary.textContent = "Fadlan dooro taariikh.";
+    return;
+  }
+
+  if (!currentSchoolId) {
+    summary.textContent = "School ID lama helin.";
+    return;
+  }
+
+  button.disabled = true;
+  summary.textContent = "Warbixinta waa la soo wadaa...";
+  list.innerHTML = "";
+
+  try {
+    const snapshot = await getDocs(
+      collection(db, "schools", currentSchoolId, "attendance")
+    );
+
+    const records = [];
+
+    snapshot.forEach((docSnap) => {
+      const record = docSnap.data();
+
+      if (record.date === date) {
+        records.push(record);
+      }
+    });
+
+    const present = records.filter(r => r.status === "Present").length;
+    const absent = records.filter(r => r.status === "Absent").length;
+    const late = records.filter(r => r.status === "Late").length;
+    const total = records.length;
+
+    const percentage = total
+      ? Math.round((present / total) * 100)
+      : 0;
+
+    summary.innerHTML = `
+      <h3>Warbixinta: ${date}</h3>
+      <p>Wadarta ardayda: ${total}</p>
+      <p>Jooga: ${present}</p>
+      <p>Maqan: ${absent}</p>
+      <p>Daahay: ${late}</p>
+      <h3>Boqolkiiba xaadirinta: ${percentage}%</h3>
+    `;
+
+    if (total === 0) {
+      list.textContent = "Taariikhdan wax xaadirin ah lama diiwaangelin.";
+      return;
+    }
+
+    records.forEach((record) => {
+      const item = document.createElement("p");
+      item.textContent =
+        `${record.studentName} | ${record.className} | ${record.status}`;
+      list.appendChild(item);
+    });
+
+  } catch (error) {
+    console.error(error);
+    summary.textContent = "Khalad ayaa dhacay markii warbixinta la soo qaaday.";
+  } finally {
+    button.disabled = false;
+  }
+});  
 
 // LOGOUT
 
