@@ -96,6 +96,17 @@ button:disabled{opacity:.5}
 <div id="historySummary"></div>
 
 <div id="historyList"></div>
+  <hr>
+
+<h2>Monthly Attendance Report</h2>
+
+<input type="month" id="monthlyReport">
+
+<button id="monthlyReportBtn">View Monthly Report</button>
+
+<div id="monthlySummary"></div>
+
+<div id="monthlyList"></div>
 
 </section>
 </div>
@@ -747,7 +758,85 @@ document.getElementById("historyBtn").addEventListener("click", async () => {
     button.disabled = false;
   }
 });  
+// MONTHLY ATTENDANCE REPORT
 
+document.getElementById("monthlyReportBtn").addEventListener("click", async () => {
+  const month = document.getElementById("monthlyReport").value;
+  const button = document.getElementById("monthlyReportBtn");
+  const summary = document.getElementById("monthlySummary");
+  const list = document.getElementById("monthlyList");
+
+  if (!month) {
+    summary.textContent = "Fadlan dooro bisha.";
+    return;
+  }
+
+  if (!currentSchoolId) {
+    summary.textContent = "School ID lama helin.";
+    return;
+  }
+
+  button.disabled = true;
+  summary.textContent = "Warbixinta bisha waa la soo wadaa...";
+  list.innerHTML = "";
+
+  try {
+    const snapshot = await getDocs(
+      collection(db, "schools", currentSchoolId, "attendance")
+    );
+
+    const records = [];
+
+    snapshot.forEach((docSnap) => {
+      const record = docSnap.data();
+
+      if (record.date && record.date.startsWith(month)) {
+        records.push(record);
+      }
+    });
+
+    const present = records.filter(r => r.status === "Present").length;
+    const absent = records.filter(r => r.status === "Absent").length;
+    const late = records.filter(r => r.status === "Late").length;
+    const total = records.length;
+
+    const percentage = total
+      ? Math.round((present / total) * 100)
+      : 0;
+
+    summary.innerHTML = `
+      <h3>Warbixinta Bisha: ${month}</h3>
+      <p>Wadarta diiwaannada: ${total}</p>
+      <p>Jooga: ${present}</p>
+      <p>Maqan: ${absent}</p>
+      <p>Daahay: ${late}</p>
+      <h3>Boqolkiiba xaadirinta: ${percentage}%</h3>
+    `;
+
+    if (total === 0) {
+      list.textContent = "Bishan wax xaadirin ah lama diiwaangelin.";
+      return;
+    }
+
+    records.sort((a, b) =>
+      a.date.localeCompare(b.date) ||
+      (a.studentName || "").localeCompare(b.studentName || "")
+    );
+
+    records.forEach((record) => {
+      const item = document.createElement("p");
+      item.textContent =
+        `${record.date} | ${record.studentName} | ${record.className} | ${record.status}`;
+      list.appendChild(item);
+    });
+
+  } catch (error) {
+    console.error(error);
+    summary.textContent = "Khalad ayaa dhacay markii warbixinta la soo qaaday.";
+  } finally {
+    button.disabled = false;
+  }
+});
 // LOGOUT
 
 $("logoutBtn").addEventListener("click",()=>{
