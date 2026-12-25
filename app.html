@@ -1830,6 +1830,7 @@ addClassBtn.addEventListener("click", async () => {
     classMessage.textContent = "Class added successfully!";
 
     await loadClasses();
+   await loadTeachers();
 
   } catch (error) {
     console.error("ADD CLASS ERROR:", error);
@@ -2019,7 +2020,267 @@ addSubjectBtn.addEventListener("click", async () => {
 
 // CLASS SELECTION
 subjectClass.addEventListener("change", loadSubjects);
+ 
+/* =================================
+   TEACHERS MANAGEMENT
+   ADD / LOAD / EDIT / DELETE
+================================= */
 
+const teacherName = document.getElementById("teacherName");
+const teacherPhone = document.getElementById("teacherPhone");
+const teacherEmail = document.getElementById("teacherEmail");
+const teacherAddress = document.getElementById("teacherAddress");
+
+const addTeacherBtn = document.getElementById("addTeacherBtn");
+const teacherMessage = document.getElementById("teacherMessage");
+const teachersList = document.getElementById("teachersList");
+
+
+// LOAD TEACHERS
+async function loadTeachers() {
+
+  teachersList.innerHTML = "";
+
+  if (!currentSchoolId) return;
+
+  try {
+
+    const teachersRef = collection(
+      db, "schools", currentSchoolId, "teachers"
+    );
+
+    const snapshot = await getDocs(teachersRef);
+
+    if (snapshot.empty) {
+      teachersList.textContent = "No teachers found.";
+      return;
+    }
+
+    snapshot.forEach(docSnap => {
+
+      const data = docSnap.data();
+
+      const item = document.createElement("div");
+
+      item.style.margin = "10px 0";
+      item.style.padding = "12px";
+      item.style.border = "1px solid #ddd";
+      item.style.borderRadius = "8px";
+
+      const info = document.createElement("div");
+
+      info.textContent =
+        "Name: " + data.name +
+        " | Phone: " + (data.phone || "") +
+        " | Email: " + (data.email || "") +
+        " | Address: " + (data.address || "");
+
+      item.appendChild(info);
+
+      // EDIT BUTTON
+      const editBtn = document.createElement("button");
+
+      editBtn.textContent = "Edit";
+      editBtn.style.margin = "5px";
+
+      editBtn.addEventListener("click", async () => {
+
+        const newName = prompt("Teacher Name:", data.name);
+        if (newName === null) return;
+
+        const newPhone = prompt("Phone Number:", data.phone || "");
+        if (newPhone === null) return;
+
+        const newEmail = prompt("Email:", data.email || "");
+        if (newEmail === null) return;
+
+        const newAddress = prompt("Address:", data.address || "");
+        if (newAddress === null) return;
+
+        if (!newName.trim()) {
+          alert("Teacher name is required.");
+          return;
+        }
+
+        try {
+
+          await updateDoc(
+            doc(
+              db, "schools", currentSchoolId,
+              "teachers", docSnap.id
+            ),
+            {
+              name: newName.trim(),
+              phone: newPhone.trim(),
+              email: newEmail.trim(),
+              address: newAddress.trim()
+            }
+          );
+
+          teacherMessage.textContent =
+            "Teacher updated successfully!";
+
+          await loadTeachers();
+
+        } catch (error) {
+          alert(error.message);
+        }
+
+      });
+
+      // DELETE BUTTON
+      const deleteBtn = document.createElement("button");
+
+      deleteBtn.textContent = "Delete";
+      deleteBtn.style.margin = "5px";
+      deleteBtn.style.background = "#dc2626";
+      deleteBtn.style.color = "white";
+
+      deleteBtn.addEventListener("click", async () => {
+
+        if (!confirm("Delete this teacher?")) return;
+
+        try {
+
+          await deleteDoc(
+            doc(
+              db, "schools", currentSchoolId,
+              "teachers", docSnap.id
+            )
+          );
+
+          teacherMessage.textContent =
+            "Teacher deleted successfully!";
+
+          await loadTeachers();
+
+        } catch (error) {
+          alert(error.message);
+        }
+
+      });
+
+      item.appendChild(editBtn);
+      item.appendChild(deleteBtn);
+
+      teachersList.appendChild(item);
+
+    });
+
+  } catch (error) {
+
+    console.error("LOAD TEACHERS ERROR:", error);
+    teacherMessage.textContent = error.message;
+
+  }
+
+}
+
+
+// ADD TEACHER
+addTeacherBtn.addEventListener("click", async () => {
+
+  const name = teacherName.value.trim();
+  const phone = teacherPhone.value.trim();
+  const email = teacherEmail.value.trim();
+  const address = teacherAddress.value.trim();
+
+  if (!currentSchoolId) {
+    teacherMessage.textContent = "Please login first.";
+    return;
+  }
+
+  if (!name) {
+    teacherMessage.textContent = "Enter teacher name.";
+    return;
+  }
+
+  addTeacherBtn.disabled = true;
+
+  try {
+
+    const teachersRef = collection(
+      db, "schools", currentSchoolId, "teachers"
+    );
+
+    await addDoc(teachersRef, {
+      name,
+      phone,
+      email,
+      address,
+      createdAt: serverTimestamp()
+    });
+
+    teacherName.value = "";
+    teacherPhone.value = "";
+    teacherEmail.value = "";
+    teacherAddress.value = "";
+
+    teacherMessage.textContent =
+      "Teacher added successfully!";
+
+    await loadTeachers();
+
+  } catch (error) {
+
+    console.error("ADD TEACHER ERROR:", error);
+    teacherMessage.textContent = error.message;
+
+  } finally {
+
+    addTeacherBtn.disabled = false;
+
+  }
+
+});
+     
+
+<!-- TEACHERS MANAGEMENT -->
+
+<section id="teachersSection" class="hidden">
+
+  <h2>Teachers Management</h2>
+
+  <h3>Add New Teacher</h3>
+
+  <input
+    type="text"
+    id="teacherName"
+    placeholder="Teacher Full Name"
+  >
+
+  <input
+    type="text"
+    id="teacherPhone"
+    placeholder="Phone Number"
+  >
+
+  <input
+    type="email"
+    id="teacherEmail"
+    placeholder="Email Address"
+  >
+
+  <input
+    type="text"
+    id="teacherAddress"
+    placeholder="Address"
+  >
+
+  <button type="button" id="addTeacherBtn">
+    Add Teacher
+  </button>
+
+  <p id="teacherMessage"></p>
+
+  <hr>
+
+  <h3>Registered Teachers</h3>
+
+  <div id="teachersList"></div>
+
+</section>
+ 
 
 
  
