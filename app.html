@@ -107,6 +107,34 @@ button:disabled{opacity:.5}
 <div id="monthlySummary"></div>
 
 <div id="monthlyList"></div>
+  <hr>
+
+<h2>Fees Management</h2>
+
+<h3>Register Student Payment</h3>
+
+<label>Select Student</label>
+<select id="feeStudent">
+  <option value="">Loading students...</option>
+</select>
+
+<label>Total School Fee ($)</label>
+<input type="number" id="feeTotal" placeholder="Enter total fee">
+
+<label>Amount Paid ($)</label>
+<input type="number" id="feePaid" placeholder="Enter amount paid">
+
+<label>Payment Date</label>
+<input type="date" id="feeDate">
+
+<button id="saveFeeBtn">Save Payment</button>
+
+<div id="feeMessage"></div>
+
+<hr>
+
+<h3>Student Fee Records</h3>
+<div id="feeList"></div>
 
 </section>
 </div>
@@ -953,6 +981,176 @@ document.getElementById("monthlyReportBtn").addEventListener("click", async () =
     button.disabled = false;
   }
 });
+  // FEES MANAGEMENT
+
+const feeStudent = document.getElementById("feeStudent");
+const feeDate = document.getElementById("feeDate");
+
+feeDate.value = new Date().toISOString().split("T")[0];
+
+// LOAD STUDENTS INTO FEE SELECT
+
+async function loadFeeStudents() {
+  if (!currentSchoolId) return;
+
+  try {
+    const snapshot = await getDocs(
+      collection(db, "schools", currentSchoolId, "students")
+    );
+
+    feeStudent.innerHTML = '<option value="">Select Student</option>';
+
+    snapshot.forEach((docSnap) => {
+      const s = docSnap.data();
+      const option = document.createElement("option");
+
+      option.value = docSnap.id;
+      option.textContent = s.name || "Unknown Student";
+
+      feeStudent.appendChild(option);
+    });
+
+  } catch (error) {
+    console.error(error);
+    document.getElementById("feeMessage").textContent =
+      "Ardayda lama soo qaadi karin.";
+  }
+}
+
+feeStudent.addEventListener("focus", loadFeeStudents);
+
+// SAVE STUDENT PAYMENT
+
+document.getElementById("saveFeeBtn").addEventListener("click", async () => {
+  const studentId = feeStudent.value;
+  const totalFee = Number(document.getElementById("feeTotal").value);
+  const amount = Number(document.getElementById("feePaid").value);
+  const date = feeDate.value;
+  const message = document.getElementById("feeMessage");
+  const button = document.getElementById("saveFeeBtn");
+
+  if (!currentSchoolId || !studentId || !date ||
+      totalFee <= 0 || amount <= 0) {
+    message.textContent = "Fadlan buuxi dhammaan xogta saxda ah.";
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = "Lacagta waa la kaydinayaa...";
+
+  try {
+    const studentOption = feeStudent.options[feeStudent.selectedIndex];
+    const studentName = studentOption.textContent;
+
+    const feeRef = doc(
+      db, "schools", currentSchoolId, "fees", studentId
+    );
+
+    const oldFee = await getDoc(feeRef);
+    const oldData = oldFee.exists() ? oldFee.data() : {};
+
+    const previousPaid = Number(oldData.amountPaid || 0);
+    const newPaid = previousPaid + amount;
+
+    if (newPaid > totalFee) {
+      message.textContent = "Lacagta la bixiyey waxay ka badan tahay lacagta laga rabo.";
+      return;
+    }
+
+    await setDoc(feeRef, {
+      studentId,
+      studentName,
+      totalFee,
+      amountPaid: newPaid,
+      balance: totalFee - newPaid,
+      updatedAt: serverTimestamp()
+    });
+
+    await addDoc(
+      collection(db, "schools", currentSchoolId, "fees", studentId, "payments"),
+      {
+        amount,
+        date,
+        createdAt: serverTimestamp()
+      }
+    );
+
+    message.textContent = "Lacagta si guul leh ayaa loo kaydiyey!";
+
+    document.getElementById("feePaid").value = "";
+
+    await loadFeeRecords();
+
+  } catch (error) {
+    console.error(error);
+    message.textContent = "Khalad ayaa dhacay: " + error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// LOAD FEE RECORDS
+
+async function loadFeeRecords() {
+  if (!currentSchoolId) return;
+
+  const list = document.getElementById("feeList");
+  list.innerHTML = "Loading...";
+
+  try {
+    const snapshot = await getDocs(
+      collection(db, "schools", currentSchoolId, "fees")
+    );
+
+    list.innerHTML = "";
+
+    if (snapshot.empty) {
+      list.textContent = "Weli lacag-bixin lama diiwaangelin.";
+      return;
+    }
+
+    const table = document.createElement("table");
+    table.border = "1";
+    table.style.width = "100%";
+    table.style.borderCollapse = "collapse";
+
+    const header = document.createElement("tr");
+
+    ["Ardayga", "Lacagta laga rabo", "Bixiyey", "Hadhay"].forEach(t => {
+      const th = document.createElement("th");
+      th.textContent = t;
+      th.style.padding = "8px";
+      header.appendChild(th);
+    });
+
+    table.appendChild(header);
+
+    snapshot.forEach((docSnap) => {
+      const s = docSnap.data();
+      const tr = document.createElement("tr");
+
+      [
+        s.studentName || "",
+        "$" + Number(s.totalFee || 0).toFixed(2),
+        "$" + Number(s.amountPaid || 0).toFixed(2),
+        "$" + Number(s.balance || 0).toFixed(2)
+      ].forEach(value => {
+        const td = document.createElement("td");
+        td.textContent = value;
+        td.style.padding = "8px";
+        tr.appendChild(td);
+      });
+
+      table.appendChild(tr);
+    });
+
+    list.appendChild(table);
+
+  } catch (error) {
+    console.error(error);
+    list.textContent = "Lacagaha lama soo bandhigi karin.";
+  }
+}
 // LOGOUT
 
 $("logoutBtn").addEventListener("click",()=>{
