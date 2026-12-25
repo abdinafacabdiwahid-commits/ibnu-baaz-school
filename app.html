@@ -135,6 +135,35 @@ button:disabled{opacity:.5}
 
 <h3>Student Fee Records</h3>
 <div id="feeList"></div>
+  <hr>
+
+<h2>School Financial Reports</h2>
+
+<h3>Class Report</h3>
+
+<select id="feeClassFilter">
+  <option value="">All Classes</option>
+</select>
+
+<button id="feeReportBtn">Generate Financial Report</button>
+
+<div id="feeReportSummary"></div>
+
+<div id="feeReportList"></div>
+
+<hr>
+
+<h3>Student Payment History</h3>
+
+<select id="paymentHistoryStudent">
+  <option value="">Select Student</option>
+</select>
+
+<button id="paymentHistoryBtn">View Payment History</button>
+
+<div id="paymentHistorySummary"></div>
+
+<div id="paymentHistoryList"></div>
 
 </section>
 </div>
@@ -1151,6 +1180,236 @@ async function loadFeeRecords() {
     list.textContent = "Lacagaha lama soo bandhigi karin.";
   }
 }
+  
+// SCHOOL FINANCIAL REPORTS
+
+document.getElementById("feeReportBtn").addEventListener("click", async () => {
+  const summary = document.getElementById("feeReportSummary");
+  const list = document.getElementById("feeReportList");
+  const filter = document.getElementById("feeClassFilter");
+  const button = document.getElementById("feeReportBtn");
+
+  button.disabled = true;
+  summary.textContent = "Warbixinta waa la soo wadaa...";
+  list.innerHTML = "";
+
+  try {
+    const [feesSnap, studentsSnap] = await Promise.all([
+      getDocs(collection(db, "schools", currentSchoolId, "fees")),
+      getDocs(collection(db, "schools", currentSchoolId, "students"))
+    ]);
+
+    const students = {};
+    studentsSnap.forEach(d => {
+      students[d.id] = d.data();
+    });
+
+    const classes = new Set();
+    const records = [];
+
+    feesSnap.forEach(d => {
+      const fee = d.data();
+      const student = students[d.id] || {};
+      const className = student.className || "Unknown";
+
+      classes.add(className);
+
+      records.push({
+        name: student.name || fee.studentName || "Unknown",
+        className,
+        phone: student.guardianPhone || "N/A",
+        total: Number(fee.totalFee || 0),
+        paid: Number(fee.amountPaid || 0),
+        balance: Number(fee.balance || 0)
+      });
+    });
+
+    const oldValue = filter.value;
+    filter.innerHTML = '<option value="">All Classes</option>';
+
+    [...classes].sort().forEach(c => {
+      const option = document.createElement("option");
+      option.value = c;
+      option.textContent = c;
+      filter.appendChild(option);
+    });
+
+    filter.value = oldValue;
+
+    const selectedClass = filter.value;
+    const filtered = records.filter(r =>
+      !selectedClass || r.className === selectedClass
+    );
+
+    const totalFee = filtered.reduce((s,r) => s+r.total,0);
+    const paid = filtered.reduce((s,r) => s+r.paid,0);
+    const balance = filtered.reduce((s,r) => s+r.balance,0);
+    const paidStudents = filtered.filter(r => r.paid > 0).length;
+
+    summary.textContent =
+      `Ardayda: ${filtered.length} | Lacagta laga rabo: $${totalFee.toFixed(2)} | La bixiyey: $${paid.toFixed(2)} | Dhiman: $${balance.toFixed(2)} | Ardayda bixisay: ${paidStudents}`;
+
+    const table = document.createElement("table");
+    table.border = "1";
+    table.style.width = "100%";
+    table.style.borderCollapse = "collapse";
+
+    const headers = [
+      "Ardayga","Fasalka","Waalidka","Laga rabo",
+      "Bixiyey","Hadhay"
+    ];
+
+    const trHead = document.createElement("tr");
+    headers.forEach(h => {
+      const th = document.createElement("th");
+      th.textContent = h;
+      th.style.padding = "7px";
+      trHead.appendChild(th);
+    });
+    table.appendChild(trHead);
+
+    filtered.forEach(r => {
+      const tr = document.createElement("tr");
+
+      [
+        r.name,r.className,r.phone,
+        "$"+r.total.toFixed(2),
+        "$"+r.paid.toFixed(2),
+        "$"+r.balance.toFixed(2)
+      ].forEach(v => {
+        const td = document.createElement("td");
+        td.textContent = v;
+        td.style.padding = "7px";
+        tr.appendChild(td);
+      });
+
+      table.appendChild(tr);
+    });
+
+    list.appendChild(table);
+
+  } catch(error) {
+    console.error(error);
+    summary.textContent = "Warbixinta lama soo saari karin.";
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// STUDENT PAYMENT HISTORY
+
+document.getElementById("paymentHistoryBtn").addEventListener("click", async () => {
+  const studentId = document.getElementById("paymentHistoryStudent").value;
+  const summary = document.getElementById("paymentHistorySummary");
+  const list = document.getElementById("paymentHistoryList");
+  const button = document.getElementById("paymentHistoryBtn");
+
+  if (!studentId) {
+    summary.textContent = "Fadlan dooro arday.";
+    return;
+  }
+
+  button.disabled = true;
+  summary.textContent = "Payment history waa la soo wadaa...";
+  list.innerHTML = "";
+
+  try {
+    const feeRef = doc(db, "schools", currentSchoolId, "fees", studentId);
+    const feeSnap = await getDoc(feeRef);
+
+    if (!feeSnap.exists()) {
+      summary.textContent = "Ardaygan wax lacag ah looma diiwaangelin.";
+      return;
+    }
+
+    const fee = feeSnap.data();
+
+    const paymentsSnap = await getDocs(
+      collection(db, "schools", currentSchoolId, "fees", studentId, "payments")
+    );
+
+    const payments = [];
+    paymentsSnap.forEach(d => payments.push(d.data()));
+
+    payments.sort((a,b) => (a.date || "").localeCompare(b.date || ""));
+
+    const paid = Number(fee.amountPaid || 0);
+    const balance = Number(fee.balance || 0);
+
+    summary.textContent =
+      `${fee.studentName} | Wadarta la bixiyey: $${paid.toFixed(2)} | Hadhay: $${balance.toFixed(2)}`;
+
+    const table = document.createElement("table");
+    table.border = "1";
+    table.style.width = "100%";
+    table.style.borderCollapse = "collapse";
+
+    const head = document.createElement("tr");
+    ["Taariikhda","Lacagta la bixiyey"].forEach(h => {
+      const th = document.createElement("th");
+      th.textContent = h;
+      th.style.padding = "8px";
+      head.appendChild(th);
+    });
+    table.appendChild(head);
+
+    payments.forEach(p => {
+      const tr = document.createElement("tr");
+
+      [p.date || "", "$"+Number(p.amount || 0).toFixed(2)].forEach(v => {
+        const td = document.createElement("td");
+        td.textContent = v;
+        td.style.padding = "8px";
+        tr.appendChild(td);
+      });
+
+      table.appendChild(tr);
+    });
+
+    if (!payments.length) {
+      summary.textContent += " | Taariikh lacag-bixin lama helin.";
+    }
+
+    list.appendChild(table);
+
+  } catch(error) {
+    console.error(error);
+    summary.textContent = "Payment history lama soo bandhigi karin.";
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// LOAD PAYMENT HISTORY STUDENTS
+
+async function loadPaymentHistoryStudents() {
+  if (!currentSchoolId) return;
+
+  const select = document.getElementById("paymentHistoryStudent");
+
+  const snapshot = await getDocs(
+    collection(db, "schools", currentSchoolId, "students")
+  );
+
+  select.innerHTML = '<option value="">Select Student</option>';
+
+  snapshot.forEach(d => {
+    const s = d.data();
+    const option = document.createElement("option");
+    option.value = d.id;
+    option.textContent = s.name || "Unknown";
+    select.appendChild(option);
+  });
+}
+
+document.getElementById("paymentHistoryStudent")
+  .addEventListener("focus", loadPaymentHistoryStudents);
+
+document.getElementById("feeClassFilter")
+  .addEventListener("change", () => {
+    document.getElementById("feeReportBtn").click();
+  });
+  
 // LOGOUT
 
 $("logoutBtn").addEventListener("click",()=>{
