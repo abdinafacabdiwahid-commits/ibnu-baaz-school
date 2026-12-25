@@ -1797,8 +1797,10 @@ addSubjectBtn.addEventListener("click", async () => {
     await loadSubjects();
 
   } catch (error) {
-    console.error(error);
-    subjectMessage.textContent = "Failed to add subject!";
+  console.error("SUBJECT ERROR:", error);
+
+  subjectMessage.textContent =
+    "Error: " + error.code + " - " + error.message;
   }
 });
 
