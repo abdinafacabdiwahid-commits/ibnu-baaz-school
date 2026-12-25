@@ -384,7 +384,91 @@ list.appendChild(card);
 
 // STUDENT PROFILE
 
+
 function viewStudentProfile(student){
+
+const old=document.getElementById("profileOverlay");
+if(old)old.remove();
+
+const overlay=document.createElement("div");
+overlay.id="profileOverlay";
+overlay.style.cssText=`
+position:fixed;inset:0;background:#0009;
+z-index:9999;display:flex;align-items:center;
+justify-content:center;padding:15px;overflow:auto;
+`;
+
+const panel=document.createElement("div");
+panel.style.cssText=`
+background:white;width:100%;max-width:500px;
+padding:25px;border-radius:15px;
+max-height:90vh;overflow:auto;
+`;
+
+const heading=document.createElement("h2");
+heading.textContent="IBNU BAAZ SCHOOL";
+heading.style.textAlign="center";
+heading.style.color="#123c64";
+
+const subtitle=document.createElement("h3");
+subtitle.textContent="STUDENT PROFILE";
+subtitle.style.textAlign="center";
+
+panel.append(heading,subtitle);
+
+const fields=[
+["Student ID",student.studentId||"Not assigned"],
+["Full Name",student.name||""],
+["Class / Grade",student.className||""],
+["Parent Phone",student.guardianPhone||"Not provided"],
+["Registration Date",student.createdAt?.toDate?
+student.createdAt.toDate().toLocaleDateString():"Not available"]
+];
+
+fields.forEach(([label,value])=>{
+const box=document.createElement("div");
+box.style.cssText=`
+padding:12px;margin:10px 0;
+background:#f1f5f9;border-radius:8px;
+`;
+const name=document.createElement("strong");
+name.textContent=label;
+const data=document.createElement("p");
+data.textContent=value;
+data.style.margin="7px 0 0";
+box.append(name,data);
+panel.appendChild(box);
+});
+
+const close=document.createElement("button");
+close.textContent="Close Profile";
+close.onclick=()=>overlay.remove();
+
+const print=document.createElement("button");
+print.textContent="Print Profile";
+print.style.background="#087e8b";
+print.onclick=()=>{
+const w=window.open("","_blank");
+if(!w){
+alert("Allow pop-ups to print.");
+return;
+}
+w.document.write("<html><head><title>Student Profile</title></head><body style='font-family:Arial;padding:30px'>");
+w.document.write("<h2>IBNU BAAZ SCHOOL</h2><h3>STUDENT PROFILE</h3>");
+fields.forEach(([label,value])=>{
+w.document.write("<p><b>"+label+":</b> "+value+"</p>");
+});
+w.document.write("</body></html>");
+w.document.close();
+w.print();
+};
+
+panel.append(print,close);
+overlay.appendChild(panel);
+document.body.appendChild(overlay);
+
+}
+  
 
 const profile=[
 "IBNU BAAZ SCHOOL",
