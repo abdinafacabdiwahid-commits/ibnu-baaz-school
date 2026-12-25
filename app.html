@@ -81,6 +81,33 @@ button:disabled{opacity:.5}
   </div>
 </div>
 
+<hr>
+
+<h2>Classes Management</h2>
+
+<input id="className" placeholder="Enter Class Name (e.g. Grade 1)">
+<button id="addClassBtn">Add Class</button>
+
+<p id="classMessage"></p>
+
+<div id="classesList"></div>
+
+<hr>
+
+<h2>Subjects Management</h2>
+
+<label>Select Class</label>
+<select id="subjectClass">
+  <option value="">Select Class</option>
+</select>
+
+<input id="subjectName" placeholder="Enter Subject Name">
+<button id="addSubjectBtn">Add Subject</button>
+
+<p id="subjectMessage"></p>
+
+<div id="subjectsList"></div>
+ 
 
 <hr>
 
@@ -1595,6 +1622,190 @@ receiptBtn.addEventListener("click", async () => {
     receiptArea.textContent = "Khalad: " + error.message;
   }
 });
+ 
+// ===============================
+// CLASSES & SUBJECTS MANAGEMENT
+// ===============================
+
+const classNameInput = document.getElementById("className");
+const addClassBtn = document.getElementById("addClassBtn");
+const classMessage = document.getElementById("classMessage");
+const classesList = document.getElementById("classesList");
+
+const subjectClass = document.getElementById("subjectClass");
+const subjectNameInput = document.getElementById("subjectName");
+const addSubjectBtn = document.getElementById("addSubjectBtn");
+const subjectMessage = document.getElementById("subjectMessage");
+const subjectsList = document.getElementById("subjectsList");
+
+// LOAD CLASSES
+async function loadClasses() {
+  try {
+    if (!currentSchoolId) return;
+
+    const snapshot = await getDocs(
+      collection(db, "schools", currentSchoolId, "classes")
+    );
+
+    classesList.innerHTML = "";
+    subjectClass.innerHTML =
+      '<option value="">Select Class</option>';
+
+    snapshot.forEach(docSnap => {
+      const data = docSnap.data();
+
+      const option = document.createElement("option");
+      option.value = docSnap.id;
+      option.textContent = data.name;
+      subjectClass.appendChild(option);
+
+      const item = document.createElement("p");
+      item.textContent = data.name;
+      classesList.appendChild(item);
+    });
+
+  } catch (error) {
+    console.error(error);
+    classMessage.textContent = "Error loading classes!";
+  }
+}
+
+// ADD CLASS
+addClassBtn.addEventListener("click", async () => {
+  const name = classNameInput.value.trim();
+
+  if (!name) {
+    classMessage.textContent = "Please enter class name!";
+    return;
+  }
+
+  try {
+    const classesRef = collection(
+      db, "schools", currentSchoolId, "classes"
+    );
+
+    const existing = await getDocs(classesRef);
+
+    const duplicate = existing.docs.some(docSnap =>
+      docSnap.data().name?.toLowerCase() === name.toLowerCase()
+    );
+
+    if (duplicate) {
+      classMessage.textContent = "Class already exists!";
+      return;
+    }
+
+    await addDoc(classesRef, {
+      name: name,
+      createdAt: new Date().toISOString()
+    });
+
+    classNameInput.value = "";
+    classMessage.textContent = "Class added successfully!";
+
+    await loadClasses();
+
+  } catch (error) {
+    console.error(error);
+    classMessage.textContent = "Failed to add class!";
+  }
+});
+
+// LOAD SUBJECTS
+async function loadSubjects() {
+  try {
+    const selectedClassId = subjectClass.value;
+
+    subjectsList.innerHTML = "";
+
+    if (!selectedClassId) return;
+
+    const snapshot = await getDocs(
+      query(
+        collection(db, "schools", currentSchoolId, "subjects"),
+        where("classId", "==", selectedClassId)
+      )
+    );
+
+    if (snapshot.empty) {
+      subjectsList.textContent = "No subjects added yet.";
+      return;
+    }
+
+    snapshot.forEach(docSnap => {
+      const data = docSnap.data();
+
+      const item = document.createElement("p");
+      item.textContent = data.name;
+
+      subjectsList.appendChild(item);
+    });
+
+  } catch (error) {
+    console.error(error);
+    subjectMessage.textContent = "Error loading subjects!";
+  }
+}
+
+// ADD SUBJECT
+addSubjectBtn.addEventListener("click", async () => {
+  const classId = subjectClass.value;
+  const name = subjectNameInput.value.trim();
+
+  if (!classId) {
+    subjectMessage.textContent = "Please select a class!";
+    return;
+  }
+
+  if (!name) {
+    subjectMessage.textContent = "Please enter subject name!";
+    return;
+  }
+
+  try {
+    const subjectsRef = collection(
+      db, "schools", currentSchoolId, "subjects"
+    );
+
+    const existing = await getDocs(
+      query(subjectsRef, where("classId", "==", classId))
+    );
+
+    const duplicate = existing.docs.some(docSnap =>
+      docSnap.data().name?.toLowerCase() === name.toLowerCase()
+    );
+
+    if (duplicate) {
+      subjectMessage.textContent = "Subject already exists!";
+      return;
+    }
+
+    await addDoc(subjectsRef, {
+      name: name,
+      classId: classId,
+      className: subjectClass.options[
+        subjectClass.selectedIndex
+      ].text,
+      createdAt: new Date().toISOString()
+    });
+
+    subjectNameInput.value = "";
+    subjectMessage.textContent = "Subject added successfully!";
+
+    await loadSubjects();
+
+  } catch (error) {
+    console.error(error);
+    subjectMessage.textContent = "Failed to add subject!";
+  }
+});
+
+// CLASS SELECTION CHANGE
+subjectClass.addEventListener("change", loadSubjects);
+
+// INITIAL LOAD
+loadClasses();
+ 
 // LOGOUT
 
 $("logoutBtn").addEventListener("click",()=>{
