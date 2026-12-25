@@ -293,10 +293,26 @@ db,"schools",currentSchoolId,"students"
 const q=query(studentsRef,orderBy("createdAt","desc"));
 const snapshot=await getDocs(q);
 
-allStudents=snapshot.docs.map(item=>({
-id:item.id,
-...item.data()
-}));
+allStudents = await Promise.all(
+snapshot.docs.map(async item => {
+const data = item.data();
+
+if (!data.studentId) {
+const newID = generateStudentID();
+
+await updateDoc(item.ref, {
+studentId: newID
+});
+
+data.studentId = newID;
+}
+
+return {
+id: item.id,
+...data
+};
+})
+);
 
 $("totalStudents").textContent=allStudents.length;
 
