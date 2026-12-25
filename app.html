@@ -2470,7 +2470,11 @@ assignTeacherBtn.addEventListener("click", async () => {
 });
 
 
-// LOAD ASSIGNMENTS
+
+/* =================================
+   LOAD, EDIT & DELETE ASSIGNMENTS
+================================= */
+
 async function loadTeacherAssignments() {
 
   if (!currentSchoolId) return;
@@ -2494,15 +2498,106 @@ async function loadTeacherAssignments() {
 
       const item = document.createElement("div");
 
-      item.style.padding = "10px";
+      item.style.padding = "12px";
       item.style.margin = "8px 0";
       item.style.border = "1px solid #ddd";
       item.style.borderRadius = "8px";
 
-      item.textContent =
+      const info = document.createElement("p");
+
+      info.textContent =
         "Teacher: " + data.teacherName +
         " | Class: " + data.className +
         " | Subject: " + data.subjectName;
+
+      item.appendChild(info);
+
+      // EDIT BUTTON
+      const editBtn = document.createElement("button");
+
+      editBtn.textContent = "Edit Teacher";
+      editBtn.type = "button";
+
+      editBtn.onclick = async () => {
+
+        const newTeacherId = assignTeacher.value;
+
+        if (!newTeacherId) {
+          assignMessage.textContent =
+            "First select the new teacher above.";
+          return;
+        }
+
+        try {
+
+          const teacherSnap = await getDocs(
+            collection(db, "schools", currentSchoolId, "teachers")
+          );
+
+          const teacher = teacherSnap.docs.find(
+            t => t.id === newTeacherId
+          );
+
+          if (!teacher) {
+            assignMessage.textContent = "Teacher not found.";
+            return;
+          }
+
+          await updateDoc(
+            doc(db, "schools", currentSchoolId,
+                "teacherAssignments", d.id),
+            {
+              teacherId: newTeacherId,
+              teacherName: teacher.data().name,
+              updatedAt: serverTimestamp()
+            }
+          );
+
+          assignMessage.textContent =
+            "Teacher updated successfully!";
+
+          await loadTeacherAssignments();
+
+        } catch (error) {
+          assignMessage.textContent = error.message;
+        }
+
+      };
+
+      item.appendChild(editBtn);
+
+      // DELETE BUTTON
+      const deleteBtn = document.createElement("button");
+
+      deleteBtn.textContent = "Delete";
+      deleteBtn.type = "button";
+      deleteBtn.style.marginLeft = "8px";
+
+      deleteBtn.onclick = async () => {
+
+        if (!confirm("Are you sure you want to delete this assignment?")) {
+          return;
+        }
+
+        try {
+
+          await deleteDoc(
+            doc(db, "schools", currentSchoolId,
+                "teacherAssignments", d.id)
+          );
+
+          assignMessage.textContent =
+            "Assignment deleted successfully!";
+
+          await loadTeacherAssignments();
+
+        } catch (error) {
+          assignMessage.textContent = error.message;
+        }
+
+      };
+
+      item.appendChild(deleteBtn);
 
       teacherAssignmentsList.appendChild(item);
 
@@ -2512,30 +2607,8 @@ async function loadTeacherAssignments() {
     teacherAssignmentsList.textContent = error.message;
   }
 
-}    
-window.openTeachers = async function() {
+}
 
-  document.getElementById("dashboard").classList.add("hidden");
-
-  document.getElementById("teachersSection").classList.remove("hidden");
-
-  await loadTeachers();
-
-  await loadAssignmentOptions();
-
-  await loadTeacherAssignments();
-
-};
-  
-
-
-window.backToDashboard = function() {
-
-  document.getElementById("teachersSection").classList.add("hidden");
-
-  document.getElementById("dashboard").classList.remove("hidden");
-
-};
 // LOGOUT
 
 $("logoutBtn").addEventListener("click",()=>{
