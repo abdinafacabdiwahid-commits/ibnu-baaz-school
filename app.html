@@ -2285,12 +2285,15 @@ addTeacherBtn.addEventListener("click", async () => {
 
 });
      
-function openTeachers() {
+window.openTeachers = async function() {
+
   document.getElementById("dashboard").classList.add("hidden");
+
   document.getElementById("teachersSection").classList.remove("hidden");
 
-  loadTeachers();
-}
+  await loadTeachers();
+
+};
 
 
 
