@@ -50,7 +50,9 @@ button:disabled{opacity:.5}
 <h2>Admin Dashboard</h2>
 <p id="welcome"></p>
 <button class="secondary" id="logoutBtn">Logout</button>
-
+<button type="button" onclick="openTeachers()">
+  Teachers Management
+</button>
  
 <div class="stats">
   <h3>📊 School Overview</h3>
@@ -2280,7 +2282,12 @@ addTeacherBtn.addEventListener("click", async () => {
 
 });
      
+function openTeachers() {
+  document.getElementById("dashboard").classList.add("hidden");
+  document.getElementById("teachersSection").classList.remove("hidden");
 
+  loadTeachers();
+}
 
 
 
