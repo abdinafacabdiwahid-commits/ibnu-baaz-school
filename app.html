@@ -385,12 +385,10 @@ await loadFeeRecords();
 await loadDashboardStats();
 
 }catch(error){
-  
-
-}catch(error){
-$("studentMessage").textContent="Khalad: "+error.message;
+  $("studentMessage").textContent="Khalad: "+error.message;
 }finally{
-$("saveBtn").disabled=false;
+  $("saveBtn").disabled=false;
+}
 }
 });
 
