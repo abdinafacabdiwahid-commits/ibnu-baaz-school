@@ -323,6 +323,7 @@ list.textContent="Error: "+error.message;
 }
 }
 
+
 // DISPLAY STUDENTS
 
 function displayStudents(students){
@@ -354,6 +355,15 @@ const phone=document.createElement("p");
 phone.textContent="Parent Phone: "+
 (student.guardianPhone||"Not provided");
 
+const actions=document.createElement("div");
+actions.className="actions";
+
+const viewButton=document.createElement("button");
+viewButton.textContent="View Profile";
+viewButton.addEventListener("click",()=>{
+viewStudentProfile(student);
+});
+
 const editButton=document.createElement("button");
 editButton.textContent="Edit";
 editButton.className="edit";
@@ -364,9 +374,7 @@ deleteButton.textContent="Delete";
 deleteButton.className="danger";
 deleteButton.addEventListener("click",()=>deleteStudent(student));
 
-const actions=document.createElement("div");
-actions.className="actions";
-actions.append(editButton,deleteButton);
+actions.append(viewButton,editButton,deleteButton);
 
 card.append(title,id,cls,phone,actions);
 list.appendChild(card);
@@ -374,7 +382,27 @@ list.appendChild(card);
 });
 }
 
+// STUDENT PROFILE
+
+function viewStudentProfile(student){
+
+const profile=[
+"IBNU BAAZ SCHOOL",
+"STUDENT PROFILE",
+"-------------------------",
+"Student ID: "+(student.studentId||"Not assigned"),
+"Full Name: "+(student.name||""),
+"Class: "+(student.className||""),
+"Parent Phone: "+(student.guardianPhone||"Not provided"),
+"-------------------------"
+].join("\n");
+
+alert(profile);
+
+}
+
 // SEARCH
+
 
 $("searchStudent").addEventListener("input",()=>{
 
