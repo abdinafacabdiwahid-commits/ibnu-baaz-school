@@ -1551,48 +1551,7 @@ receiptBtn.addEventListener("click", async () => {
           <p style="text-align:center;">Thank you for your payment!</p>
 
           <button onclick="printOneReceipt(this)">Print Receipt</button>
-        </div>
-      `;
 
-      const wrapper = document.createElement("div");
-      wrapper.innerHTML = receiptHTML;
-      receiptArea.appendChild(wrapper);
-    });
-
-  } catch (error) {
-    receiptArea.innerHTML =
-      "Error: " + receiptEscape(error.message);
-  }
-});
-
-function printOneReceipt(button) {
-  const receipt = button.parentElement.cloneNode(true);
-  receipt.querySelector("button").remove();
-
-  const printWindow = window.open("", "_blank");
-
-  if (!printWindow) {
-    alert("Please allow pop-ups to print the receipt.");
-    return;
-  }
-
-  printWindow.document.write(`
-    <html>
-    <head>
-      <title>IBNU BAAZ School Receipt</title>
-      <style>
-        body { font-family: Arial; padding: 20px; color: black; }
-        p { margin: 10px 0; }
-        hr { border: 1px solid #999; }
-      </style>
-    </head>
-    <body>${receipt.innerHTML}</body>
-    </html>
-  `);
-
-  printWindow.document.close();
-  printWindow.focus();
-  printWindow.print();
 }
 // LOGOUT
 
