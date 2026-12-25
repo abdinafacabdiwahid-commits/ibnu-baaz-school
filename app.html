@@ -1848,26 +1848,401 @@ addSubjectBtn.addEventListener("click", async () => {
     subjectNameInput.value = "";
 
     subjectMessage.textContent =
-      "Subject added successfully!";
+
+/* =================================
+   CLASSES & SUBJECTS MANAGEMENT
+   ADD / EDIT / DELETE
+================================= */
+
+const classNameInput = document.getElementById("className");
+const addClassBtn = document.getElementById("addClassBtn");
+const classMessage = document.getElementById("classMessage");
+const classesList = document.getElementById("classesList");
+
+const subjectClass = document.getElementById("subjectClass");
+const subjectNameInput = document.getElementById("subjectName");
+const addSubjectBtn = document.getElementById("addSubjectBtn");
+const subjectMessage = document.getElementById("subjectMessage");
+const subjectsList = document.getElementById("subjectsList");
+
+
+// LOAD CLASSES
+async function loadClasses() {
+  classesList.innerHTML = "";
+  subjectClass.innerHTML =
+    '<option value="">Select Class</option>';
+
+  if (!currentSchoolId) return;
+
+  try {
+    const classesRef = collection(
+      db, "schools", currentSchoolId, "classes"
+    );
+
+    const snapshot = await getDocs(classesRef);
+
+    if (snapshot.empty) {
+      classesList.textContent = "No classes found.";
+      return;
+    }
+
+    snapshot.forEach(docSnap => {
+      const data = docSnap.data();
+
+      const item = document.createElement("div");
+      item.style.margin = "10px 0";
+      item.style.padding = "10px";
+      item.style.border = "1px solid #ddd";
+      item.style.borderRadius = "8px";
+
+      const name = document.createElement("strong");
+      name.textContent = data.name + " ";
+
+      const editBtn = document.createElement("button");
+      editBtn.textContent = "Edit";
+      editBtn.style.margin = "5px";
+
+      editBtn.addEventListener("click", async () => {
+        const newName = prompt("Enter new class name:", data.name);
+
+        if (newName === null) return;
+
+        const cleanName = newName.trim();
+
+        if (!cleanName) {
+          alert("Class name cannot be empty.");
+          return;
+        }
+
+        try {
+          const duplicate = snapshot.docs.some(d =>
+            d.id !== docSnap.id &&
+            d.data().name?.toLowerCase() === cleanName.toLowerCase()
+          );
+
+          if (duplicate) {
+            alert("Class already exists.");
+            return;
+          }
+
+          await updateDoc(doc(
+            db, "schools", currentSchoolId,
+            "classes", docSnap.id
+          ), {
+            name: cleanName
+          });
+
+          // Update linked subjects' class name
+          const linkedSubjects = await getDocs(
+            query(
+              collection(db, "schools", currentSchoolId, "subjects"),
+              where("classId", "==", docSnap.id)
+            )
+          );
+
+          for (const subject of linkedSubjects.docs) {
+            await updateDoc(subject.ref, {
+              className: cleanName
+            });
+          }
+
+          classMessage.textContent = "Class updated successfully!";
+          await loadClasses();
+          await loadSubjects();
+
+        } catch (error) {
+          console.error(error);
+          alert("Edit error: " + error.message);
+        }
+      });
+
+      const deleteBtn = document.createElement("button");
+      deleteBtn.textContent = "Delete";
+      deleteBtn.style.margin = "5px";
+      deleteBtn.style.background = "#dc2626";
+      deleteBtn.style.color = "white";
+
+      deleteBtn.addEventListener("click", async () => {
+        if (!confirm(
+          "Delete this class and all its subjects?"
+        )) return;
+
+        try {
+          const linkedSubjects = await getDocs(
+            query(
+              collection(db, "schools", currentSchoolId, "subjects"),
+              where("classId", "==", docSnap.id)
+            )
+          );
+
+          for (const subject of linkedSubjects.docs) {
+            await deleteDoc(subject.ref);
+          }
+
+          await deleteDoc(doc(
+            db, "schools", currentSchoolId,
+            "classes", docSnap.id
+          ));
+
+          classMessage.textContent = "Class deleted successfully!";
+          subjectsList.innerHTML = "";
+          await loadClasses();
+
+        } catch (error) {
+          console.error(error);
+          alert("Delete error: " + error.message);
+        }
+      });
+
+      item.appendChild(name);
+      item.appendChild(editBtn);
+      item.appendChild(deleteBtn);
+      classesList.appendChild(item);
+
+      const option = document.createElement("option");
+      option.value = docSnap.id;
+      option.textContent = data.name;
+      subjectClass.appendChild(option);
+    });
+
+  } catch (error) {
+    console.error("LOAD CLASSES ERROR:", error);
+    classMessage.textContent = error.message;
+  }
+}
+
+
+// ADD CLASS
+addClassBtn.addEventListener("click", async () => {
+  const name = classNameInput.value.trim();
+
+  if (!currentSchoolId) {
+    classMessage.textContent = "Please login first.";
+    return;
+  }
+
+  if (!name) {
+    classMessage.textContent = "Enter class name.";
+    return;
+  }
+
+  addClassBtn.disabled = true;
+
+  try {
+    const classesRef = collection(
+      db, "schools", currentSchoolId, "classes"
+    );
+
+    const existing = await getDocs(classesRef);
+
+    const duplicate = existing.docs.some(d =>
+      d.data().name?.toLowerCase() === name.toLowerCase()
+    );
+
+    if (duplicate) {
+      classMessage.textContent = "Class already exists.";
+      return;
+    }
+
+    await addDoc(classesRef, {
+      name,
+      createdAt: serverTimestamp()
+    });
+
+    classNameInput.value = "";
+    classMessage.textContent = "Class added successfully!";
+
+    await loadClasses();
+
+  } catch (error) {
+    console.error("ADD CLASS ERROR:", error);
+    classMessage.textContent = error.message;
+  } finally {
+    addClassBtn.disabled = false;
+  }
+});
+
+
+// LOAD SUBJECTS
+async function loadSubjects() {
+  subjectsList.innerHTML = "";
+
+  const classId = subjectClass.value;
+
+  if (!currentSchoolId || !classId) return;
+
+  try {
+    const subjectsRef = collection(
+      db, "schools", currentSchoolId, "subjects"
+    );
+
+    const snapshot = await getDocs(
+      query(subjectsRef, where("classId", "==", classId))
+    );
+
+    if (snapshot.empty) {
+      subjectsList.textContent = "No subjects found.";
+      return;
+    }
+
+    snapshot.forEach(docSnap => {
+      const data = docSnap.data();
+
+      const item = document.createElement("div");
+      item.style.margin = "10px 0";
+      item.style.padding = "10px";
+      item.style.border = "1px solid #ddd";
+      item.style.borderRadius = "8px";
+
+      const name = document.createElement("strong");
+      name.textContent = data.name + " ";
+
+      const editBtn = document.createElement("button");
+      editBtn.textContent = "Edit";
+      editBtn.style.margin = "5px";
+
+      editBtn.addEventListener("click", async () => {
+        const newName = prompt("Enter new subject name:", data.name);
+
+        if (newName === null) return;
+
+        const cleanName = newName.trim();
+
+        if (!cleanName) {
+          alert("Subject name cannot be empty.");
+          return;
+        }
+
+        try {
+          const duplicate = snapshot.docs.some(d =>
+            d.id !== docSnap.id &&
+            d.data().name?.toLowerCase() === cleanName.toLowerCase()
+          );
+
+          if (duplicate) {
+            alert("Subject already exists in this class.");
+            return;
+          }
+
+          await updateDoc(doc(
+            db, "schools", currentSchoolId,
+            "subjects", docSnap.id
+          ), {
+            name: cleanName
+          });
+
+          subjectMessage.textContent = "Subject updated successfully!";
+          await loadSubjects();
+
+        } catch (error) {
+          console.error(error);
+          alert("Edit error: " + error.message);
+        }
+      });
+
+      const deleteBtn = document.createElement("button");
+      deleteBtn.textContent = "Delete";
+      deleteBtn.style.margin = "5px";
+      deleteBtn.style.background = "#dc2626";
+      deleteBtn.style.color = "white";
+
+      deleteBtn.addEventListener("click", async () => {
+        if (!confirm("Delete this subject?")) return;
+
+        try {
+          await deleteDoc(doc(
+            db, "schools", currentSchoolId,
+            "subjects", docSnap.id
+          ));
+
+          subjectMessage.textContent = "Subject deleted successfully!";
+          await loadSubjects();
+
+        } catch (error) {
+          console.error(error);
+          alert("Delete error: " + error.message);
+        }
+      });
+
+      item.appendChild(name);
+      item.appendChild(editBtn);
+      item.appendChild(deleteBtn);
+      subjectsList.appendChild(item);
+    });
+
+  } catch (error) {
+    console.error("LOAD SUBJECTS ERROR:", error);
+    subjectMessage.textContent = error.message;
+  }
+}
+
+
+// ADD SUBJECT
+addSubjectBtn.addEventListener("click", async () => {
+  const classId = subjectClass.value;
+  const name = subjectNameInput.value.trim();
+
+  if (!currentSchoolId) {
+    subjectMessage.textContent = "Please login first.";
+    return;
+  }
+
+  if (!classId) {
+    subjectMessage.textContent = "Please select a class.";
+    return;
+  }
+
+  if (!name) {
+    subjectMessage.textContent = "Enter subject name.";
+    return;
+  }
+
+  addSubjectBtn.disabled = true;
+
+  try {
+    const subjectsRef = collection(
+      db, "schools", currentSchoolId, "subjects"
+    );
+
+    const existing = await getDocs(
+      query(subjectsRef, where("classId", "==", classId))
+    );
+
+    const duplicate = existing.docs.some(d =>
+      d.data().name?.toLowerCase() === name.toLowerCase()
+    );
+
+    if (duplicate) {
+      subjectMessage.textContent = "Subject already exists.";
+      return;
+    }
+
+    await addDoc(subjectsRef, {
+      name,
+      classId,
+      className: subjectClass.options[
+        subjectClass.selectedIndex
+      ].text,
+      createdAt: serverTimestamp()
+    });
+
+    subjectNameInput.value = "";
+    subjectMessage.textContent = "Subject added successfully!";
 
     await loadSubjects();
 
   } catch (error) {
-
     console.error("ADD SUBJECT ERROR:", error);
     subjectMessage.textContent = error.message;
-
   } finally {
-
     addSubjectBtn.disabled = false;
-
   }
-
 });
 
 
 // CLASS SELECTION
 subjectClass.addEventListener("change", loadSubjects);
+
 
 
  
