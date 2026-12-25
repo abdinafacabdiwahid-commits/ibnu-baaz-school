@@ -2391,6 +2391,7 @@ assignClass.addEventListener("change", async () => {
 });
 
 
+
 // SAVE TEACHER ASSIGNMENT
 assignTeacherBtn.addEventListener("click", async () => {
 
@@ -2404,6 +2405,25 @@ assignTeacherBtn.addEventListener("click", async () => {
   }
 
   try {
+
+    // Hubi in fasalka iyo maaddada
+    // aan macallin kale hore loogu xilsaarin
+    const assignmentsSnap = await getDocs(
+      collection(db, "schools", currentSchoolId, "teacherAssignments")
+    );
+
+    const alreadyAssigned = assignmentsSnap.docs.some(d => {
+      const data = d.data();
+
+      return data.classId === classId &&
+             data.subjectId === subjectId;
+    });
+
+    if (alreadyAssigned) {
+      assignMessage.textContent =
+        "Maaddadan fasalkan waxaa hore loogu xilsaaray macallin kale!";
+      return;
+    }
 
     const teacherSnap = await getDocs(
       collection(db, "schools", currentSchoolId, "teachers")
