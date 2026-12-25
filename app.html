@@ -1422,40 +1422,31 @@ document.getElementById("feeClassFilter")
   });
   // PAYMENT RECEIPT
 
-const receiptStudent = document.getElementById("receiptStudent");
-const receiptBtn = document.getElementById("receiptBtn");
-const receiptArea = document.getElementById("receiptArea");
-
-function receiptEscape(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[char]);
-}
+const receiptStudent = $("receiptStudent");
+const receiptBtn = $("receiptBtn");
+const receiptArea = $("receiptArea");
 
 async function loadReceiptStudents() {
   try {
+    if (!currentSchoolId) return;
+
     const snapshot = await getDocs(
-      collection(db, "schools", schoolId, "students")
+      collection(db, "schools", currentSchoolId, "students")
     );
 
     receiptStudent.innerHTML =
       '<option value="">Select Student</option>';
 
-    snapshot.forEach(studentDoc => {
-      const student = studentDoc.data();
+    snapshot.forEach(item => {
+      const student = item.data();
       const option = document.createElement("option");
-
-      option.value = studentDoc.id;
+      option.value = item.id;
       option.textContent = student.name + " - " + student.className;
-
       receiptStudent.appendChild(option);
     });
+
   } catch (error) {
-    receiptArea.textContent = "Error loading students: " + error.message;
+    receiptArea.textContent = error.message;
   }
 }
 
@@ -1464,27 +1455,22 @@ receiptStudent.addEventListener("focus", loadReceiptStudents);
 receiptBtn.addEventListener("click", async () => {
   const studentId = receiptStudent.value;
 
-  if (!studentId) {
-    alert("Please select a student.");
+  if (!studentId || !currentSchoolId) {
+    alert("Dooro arday.");
     return;
   }
 
-  receiptArea.innerHTML = "Loading receipt...";
-
   try {
-    const studentRef = doc(
-      db, "schools", schoolId, "students", studentId
+    const studentSnap = await getDoc(
+      doc(db, "schools", currentSchoolId, "students", studentId)
     );
 
-    const feeRef = doc(
-      db, "schools", schoolId, "fees", studentId
+    const feeSnap = await getDoc(
+      doc(db, "schools", currentSchoolId, "fees", studentId)
     );
-
-    const studentSnap = await getDoc(studentRef);
-    const feeSnap = await getDoc(feeRef);
 
     if (!studentSnap.exists() || !feeSnap.exists()) {
-      receiptArea.innerHTML = "Student fee record not found.";
+      receiptArea.textContent = "Fee record lama helin.";
       return;
     }
 
@@ -1492,67 +1478,86 @@ receiptBtn.addEventListener("click", async () => {
     const fee = feeSnap.data();
 
     const paymentsSnap = await getDocs(
-      collection(
-        db, "schools", schoolId, "fees", studentId, "payments"
-      )
+      collection(db, "schools", currentSchoolId,
+        "fees", studentId, "payments")
     );
 
-    const payments = [];
-
-    paymentsSnap.forEach(paymentDoc => {
-      payments.push({
-        id: paymentDoc.id,
-        ...paymentDoc.data()
-      });
-    });
+    const payments = paymentsSnap.docs.map(d => ({
+      id: d.id,
+      ...d.data()
+    }));
 
     payments.sort((a, b) =>
       String(a.date || "").localeCompare(String(b.date || ""))
     );
 
-    if (payments.length === 0) {
-      receiptArea.innerHTML = "No payments found.";
-      return;
-    }
-
-    let cumulativePaid = 0;
+    let totalPaid = 0;
     const totalFee = Number(fee.totalFee || 0);
 
     receiptArea.innerHTML = "";
 
     payments.forEach(payment => {
       const amount = Number(payment.amount || 0);
-      cumulativePaid += amount;
+      totalPaid += amount;
 
-      const balance = Math.max(0, totalFee - cumulativePaid);
-      const receiptNumber = payment.id;
+      const balance = Math.max(0, totalFee - totalPaid);
 
-      const receiptHTML = `
-        <div style="border:1px solid #999;padding:15px;margin:15px 0;background:white;color:black;">
-          <h2 style="text-align:center;">IBNU BAAZ SCHOOL</h2>
-          <h3 style="text-align:center;">PAYMENT RECEIPT</h3>
-          <hr>
+      const box = document.createElement("div");
+      box.className = "student";
 
-          <p><b>Receipt No:</b> ${receiptEscape(receiptNumber)}</p>
-          <p><b>Student Name:</b> ${receiptEscape(student.name)}</p>
-          <p><b>Student ID:</b> ${receiptEscape(student.studentId || studentId)}</p>
-          <p><b>Class:</b> ${receiptEscape(student.className)}</p>
-          <p><b>Parent Phone:</b> ${receiptEscape(student.guardianPhone)}</p>
+      const details = document.createElement("div");
+      details.innerHTML = `
+        <h2 style="text-align:center">IBNU BAAZ SCHOOL</h2>
+        <h3 style="text-align:center">PAYMENT RECEIPT</h3>
+        <hr>
+        <p><b>Receipt No:</b> ${payment.id}</p>
+        <p><b>Student:</b> ${student.name || ""}</p>
+        <p><b>Student ID:</b> ${student.studentId || studentId}</p>
+        <p><b>Class:</b> ${student.className || ""}</p>
+        <p><b>Parent Phone:</b> ${student.guardianPhone || ""}</p>
+        <hr>
+        <p><b>Total Fee Due:</b> $${totalFee.toFixed(2)}</p>
+        <p><b>Amount Paid This Time:</b> $${amount.toFixed(2)}</p>
+        <p><b>Total Paid:</b> $${totalPaid.toFixed(2)}</p>
+        <p><b>Remaining Balance:</b> $${balance.toFixed(2)}</p>
+        <p><b>Payment Date:</b> ${payment.date || ""}</p>
+        <hr>
+        <p style="text-align:center">Thank you for your payment!</p>
+      `;
 
-          <hr>
+      const print = document.createElement("button");
+      print.textContent = "Print Receipt";
 
-          <p><b>Total Fee Due:</b> $${totalFee.toFixed(2)}</p>
-          <p><b>Amount Paid This Time:</b> $${amount.toFixed(2)}</p>
-          <p><b>Total Paid:</b> $${cumulativePaid.toFixed(2)}</p>
-          <p><b>Remaining Balance:</b> $${balance.toFixed(2)}</p>
-          <p><b>Payment Date:</b> ${receiptEscape(payment.date)}</p>
+      print.addEventListener("click", () => {
+        const win = window.open("", "_blank");
+        if (!win) {
+          alert("Allow pop-ups to print.");
+          return;
+        }
 
-          <hr>
-          <p style="text-align:center;">Thank you for your payment!</p>
+        win.document.write(`
+          <html><head><title>Payment Receipt</title></head>
+          <body style="font-family:Arial;padding:25px">
+          ${details.innerHTML}
+          </body></html>
+        `);
 
-          <button onclick="printOneReceipt(this)">Print Receipt</button>
+        win.document.close();
+        win.print();
+      });
 
-}
+      box.append(details, print);
+      receiptArea.appendChild(box);
+    });
+
+    if (!payments.length) {
+      receiptArea.textContent = "Lacag bixin lama helin.";
+    }
+
+  } catch (error) {
+    receiptArea.textContent = "Khalad: " + error.message;
+  }
+});
 // LOGOUT
 
 $("logoutBtn").addEventListener("click",()=>{
