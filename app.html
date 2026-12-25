@@ -771,6 +771,122 @@ document.getElementById("monthlyReportBtn").addEventListener("click", async () =
     return;
   }
 
+  button.disabled = true;
+  summary.textContent = "Warbixinta waa la soo wadaa...";
+  list.innerHTML = "";
+
+  try {
+    const snapshot = await getDocs(
+      collection(db, "schools", currentSchoolId, "attendance")
+    );
+
+    const students = {};
+
+    snapshot.forEach((docSnap) => {
+      const r = docSnap.data();
+
+      if (!r.date || !r.date.startsWith(month)) return;
+
+      const id = r.studentId;
+      if (!id) return;
+
+      if (!students[id]) {
+        students[id] = {
+          name: r.studentName || "Unknown",
+          className: r.className || "",
+          present: 0,
+          absent: 0,
+          late: 0
+        };
+      }
+
+      if (r.status === "Present") students[id].present++;
+      if (r.status === "Absent") students[id].absent++;
+      if (r.status === "Late") students[id].late++;
+    });
+
+    const entries = Object.values(students);
+
+    if (entries.length === 0) {
+      summary.textContent = "Bishan wax xaadirin ah lama helin.";
+      return;
+    }
+
+    summary.textContent =
+      `Bisha ${month} | Ardayda warbixinta leh: ${entries.length}`;
+
+    const table = document.createElement("table");
+    table.border = "1";
+    table.style.width = "100%";
+    table.style.borderCollapse = "collapse";
+
+    const header = document.createElement("tr");
+
+    [
+      "Ardayga",
+      "Joogay",
+      "Maqnaa",
+      "Daahay",
+      "Joogitaan %",
+      "Maqnaansho %"
+    ].forEach(text => {
+      const th = document.createElement("th");
+      th.textContent = text;
+      th.style.padding = "8px";
+      header.appendChild(th);
+    });
+
+    table.appendChild(header);
+
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+
+    entries.forEach(s => {
+      const total = s.present + s.absent + s.late;
+
+      const presentPercent = Math.round((s.present / total) * 100);
+      const absentPercent = Math.round((s.absent / total) * 100);
+
+      const tr = document.createElement("tr");
+
+      [
+        s.name + " (" + s.className + ")",
+        s.present,
+        s.absent,
+        s.late,
+        presentPercent + "%",
+        absentPercent + "%"
+      ].forEach(value => {
+        const td = document.createElement("td");
+        td.textContent = value;
+        td.style.padding = "8px";
+        td.style.textAlign = "center";
+        tr.appendChild(td);
+      });
+
+      table.appendChild(tr);
+    });
+
+    list.appendChild(table);
+
+  } catch (error) {
+    console.error(error);
+    summary.textContent = "Khalad ayaa dhacay.";
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById("monthlyReportBtn").addEventListener("click", async () => {
+  const month = document.getElementById("monthlyReport").value;
+  const button = document.getElementById("monthlyReportBtn");
+  const summary = document.getElementById("monthlySummary");
+  const list = document.getElementById("monthlyList");
+
+  if (!month) {
+    summary.textContent = "Fadlan dooro bisha.";
+    return;
+  }
+
   if (!currentSchoolId) {
     summary.textContent = "School ID lama helin.";
     return;
