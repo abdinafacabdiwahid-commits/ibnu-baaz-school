@@ -164,6 +164,17 @@ button:disabled{opacity:.5}
 <div id="paymentHistorySummary"></div>
 
 <div id="paymentHistoryList"></div>
+  <hr>
+
+<h2>Payment Receipt</h2>
+
+<select id="receiptStudent">
+  <option value="">Select Student</option>
+</select>
+
+<button id="receiptBtn">View Payment Receipt</button>
+
+<div id="receiptArea"></div>
 
 </section>
 </div>
@@ -1409,7 +1420,180 @@ document.getElementById("feeClassFilter")
   .addEventListener("change", () => {
     document.getElementById("feeReportBtn").click();
   });
-  
+  // PAYMENT RECEIPT
+
+const receiptStudent = document.getElementById("receiptStudent");
+const receiptBtn = document.getElementById("receiptBtn");
+const receiptArea = document.getElementById("receiptArea");
+
+function receiptEscape(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
+}
+
+async function loadReceiptStudents() {
+  try {
+    const snapshot = await getDocs(
+      collection(db, "schools", schoolId, "students")
+    );
+
+    receiptStudent.innerHTML =
+      '<option value="">Select Student</option>';
+
+    snapshot.forEach(studentDoc => {
+      const student = studentDoc.data();
+      const option = document.createElement("option");
+
+      option.value = studentDoc.id;
+      option.textContent = student.name + " - " + student.className;
+
+      receiptStudent.appendChild(option);
+    });
+  } catch (error) {
+    receiptArea.textContent = "Error loading students: " + error.message;
+  }
+}
+
+receiptStudent.addEventListener("focus", loadReceiptStudents);
+
+receiptBtn.addEventListener("click", async () => {
+  const studentId = receiptStudent.value;
+
+  if (!studentId) {
+    alert("Please select a student.");
+    return;
+  }
+
+  receiptArea.innerHTML = "Loading receipt...";
+
+  try {
+    const studentRef = doc(
+      db, "schools", schoolId, "students", studentId
+    );
+
+    const feeRef = doc(
+      db, "schools", schoolId, "fees", studentId
+    );
+
+    const studentSnap = await getDoc(studentRef);
+    const feeSnap = await getDoc(feeRef);
+
+    if (!studentSnap.exists() || !feeSnap.exists()) {
+      receiptArea.innerHTML = "Student fee record not found.";
+      return;
+    }
+
+    const student = studentSnap.data();
+    const fee = feeSnap.data();
+
+    const paymentsSnap = await getDocs(
+      collection(
+        db, "schools", schoolId, "fees", studentId, "payments"
+      )
+    );
+
+    const payments = [];
+
+    paymentsSnap.forEach(paymentDoc => {
+      payments.push({
+        id: paymentDoc.id,
+        ...paymentDoc.data()
+      });
+    });
+
+    payments.sort((a, b) =>
+      String(a.date || "").localeCompare(String(b.date || ""))
+    );
+
+    if (payments.length === 0) {
+      receiptArea.innerHTML = "No payments found.";
+      return;
+    }
+
+    let cumulativePaid = 0;
+    const totalFee = Number(fee.totalFee || 0);
+
+    receiptArea.innerHTML = "";
+
+    payments.forEach(payment => {
+      const amount = Number(payment.amount || 0);
+      cumulativePaid += amount;
+
+      const balance = Math.max(0, totalFee - cumulativePaid);
+      const receiptNumber = payment.id;
+
+      const receiptHTML = `
+        <div style="border:1px solid #999;padding:15px;margin:15px 0;background:white;color:black;">
+          <h2 style="text-align:center;">IBNU BAAZ SCHOOL</h2>
+          <h3 style="text-align:center;">PAYMENT RECEIPT</h3>
+          <hr>
+
+          <p><b>Receipt No:</b> ${receiptEscape(receiptNumber)}</p>
+          <p><b>Student Name:</b> ${receiptEscape(student.name)}</p>
+          <p><b>Student ID:</b> ${receiptEscape(student.studentId || studentId)}</p>
+          <p><b>Class:</b> ${receiptEscape(student.className)}</p>
+          <p><b>Parent Phone:</b> ${receiptEscape(student.guardianPhone)}</p>
+
+          <hr>
+
+          <p><b>Total Fee Due:</b> $${totalFee.toFixed(2)}</p>
+          <p><b>Amount Paid This Time:</b> $${amount.toFixed(2)}</p>
+          <p><b>Total Paid:</b> $${cumulativePaid.toFixed(2)}</p>
+          <p><b>Remaining Balance:</b> $${balance.toFixed(2)}</p>
+          <p><b>Payment Date:</b> ${receiptEscape(payment.date)}</p>
+
+          <hr>
+          <p style="text-align:center;">Thank you for your payment!</p>
+
+          <button onclick="printOneReceipt(this)">Print Receipt</button>
+        </div>
+      `;
+
+      const wrapper = document.createElement("div");
+      wrapper.innerHTML = receiptHTML;
+      receiptArea.appendChild(wrapper);
+    });
+
+  } catch (error) {
+    receiptArea.innerHTML =
+      "Error: " + receiptEscape(error.message);
+  }
+});
+
+function printOneReceipt(button) {
+  const receipt = button.parentElement.cloneNode(true);
+  receipt.querySelector("button").remove();
+
+  const printWindow = window.open("", "_blank");
+
+  if (!printWindow) {
+    alert("Please allow pop-ups to print the receipt.");
+    return;
+  }
+
+  printWindow.document.write(`
+    <html>
+    <head>
+      <title>IBNU BAAZ School Receipt</title>
+      <style>
+        body { font-family: Arial; padding: 20px; color: black; }
+        p { margin: 10px 0; }
+        hr { border: 1px solid #999; }
+      </style>
+    </head>
+    <body>${receipt.innerHTML}</body>
+    </html>
+  `);
+
+  printWindow.document.close();
+  printWindow.focus();
+  printWindow.print();
+}
 // LOGOUT
 
 $("logoutBtn").addEventListener("click",()=>{
