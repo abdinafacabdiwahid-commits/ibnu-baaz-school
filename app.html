@@ -1725,67 +1725,6 @@ async function loadSubjects() {
 
     if (!selectedClassId) return;
 
-    const snapshot = await getDocs(
-      query(
-        collection(db, "schools", currentSchoolId, "subjects"),
-        where("classId", "==", selectedClassId)
-      )
-    );
-
-    if (snapshot.empty) {
-      subjectsList.textContent = "No subjects added yet.";
-      return;
-    }
-
-    snapshot.forEach(docSnap => {
-      const data = docSnap.data();
-
-      const item = document.createElement("p");
-      item.textContent = data.name;
-
-      subjectsList.appendChild(item);
-    });
-
-  } catch (error) {
-    console.error(error);
-    subjectMessage.textContent = "Error loading subjects!";
-  }
-}
-
-// ADD SUBJECT
-addSubjectBtn.addEventListener("click", async () => {
-  const classId = subjectClass.value;
-  const name = subjectNameInput.value.trim();
-
-  if (!classId) {
-    subjectMessage.textContent = "Please select a class!";
-    return;
-  }
-
-  if (!name) {
-    subjectMessage.textContent = "Please enter subject name!";
-    return;
-  }
-
-  try {
-    const subjectsRef = collection(
-      db, "schools", currentSchoolId, "subjects"
-    );
-
-    const existing = await getDocs(
-      query(subjectsRef, where("classId", "==", classId))
-    );
-
-    const duplicate = existing.docs.some(docSnap =>
-      docSnap.data().name?.toLowerCase() === name.toLowerCase()
-    );
-
-    if (duplicate) {
-      subjectMessage.textContent = "Subject already exists!";
-      return;
-    }
-
-
 /* =================================
    CLASSES & SUBJECTS MANAGEMENT
 ================================= */
